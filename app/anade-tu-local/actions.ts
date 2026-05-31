@@ -11,7 +11,10 @@ import {
 } from "@/lib/data/duplicate-cafes"
 import { sendTransactionalEmail } from "@/lib/email"
 import { slugify } from "@/lib/slug"
-import { normalizeInstagramInput, normalizeSocialHandle } from "@/lib/social-links"
+import {
+  normalizeInstagramInput,
+  normalizeSocialHandle,
+} from "@/lib/social-links"
 import { formatSupabaseSetupError } from "@/lib/supabase/errors"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 import type { CafeSubmissionPayload } from "@/lib/types"
@@ -93,7 +96,9 @@ export async function submitCafeAction(
   const instagramHandle = normalizeSocialHandle(payload.instagram)
 
   try {
-    assertNoCafeDuplicate(await checkCafeDuplicateByInstagram(payload.instagram))
+    assertNoCafeDuplicate(
+      await checkCafeDuplicateByInstagram(payload.instagram)
+    )
   } catch {
     return { error: duplicateCafeMessage }
   }

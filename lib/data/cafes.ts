@@ -55,13 +55,16 @@ type CafeRow = {
   contact_phone: string | null
   hours_text: string | null
   status: CafeViewModel["status"]
-  workspaces: {
-    status: CafeViewModel["workspaceStatus"]
-    verification_status: VerificationStatus
-  } | null | Array<{
-    status: CafeViewModel["workspaceStatus"]
-    verification_status: VerificationStatus
-  }>
+  workspaces:
+    | {
+        status: CafeViewModel["workspaceStatus"]
+        verification_status: VerificationStatus
+      }
+    | null
+    | Array<{
+        status: CafeViewModel["workspaceStatus"]
+        verification_status: VerificationStatus
+      }>
   cafe_locations: CafeLocationRow[] | null
   cafe_media: CafeMediaRow[] | null
   cafe_features: CafeFeatureRow[] | null
@@ -145,7 +148,10 @@ export async function getPublishedCafeBySlug(
     .maybeSingle()
 
   if (error || !data) {
-    logSupabaseError("getPublishedCafeBySlug", error, { slug, status: "published" })
+    logSupabaseError("getPublishedCafeBySlug", error, {
+      slug,
+      status: "published",
+    })
     return null
   }
 
@@ -188,7 +194,9 @@ function mapCafeRow(row: CafeRow): CafeViewModel {
 function mapFeatures(rows: CafeFeatureRow[]): CafeFeatureViewModel[] {
   return rows
     .map((item) => item.features)
-    .filter((feature): feature is NonNullable<typeof feature> => Boolean(feature))
+    .filter((feature): feature is NonNullable<typeof feature> =>
+      Boolean(feature)
+    )
     .map((feature) => ({
       slug: feature.slug,
       label: feature.label,
@@ -209,7 +217,9 @@ function mediaUrl(row: CafeMediaRow) {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${row.storage_bucket}/${row.storage_path}`
   }
 
-  return row.storage_path.startsWith("/") ? row.storage_path : `/${row.storage_path}`
+  return row.storage_path.startsWith("/")
+    ? row.storage_path
+    : `/${row.storage_path}`
 }
 
 function mapSocialLinks(rows: CafeSocialLinkRow[]): CafeSocialLinkViewModel[] {

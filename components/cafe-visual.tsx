@@ -10,7 +10,13 @@ type CafeVisualProps = {
   loading?: "eager" | "lazy"
 }
 
-export function CafeVisual({ label, name, src, className, loading = "lazy" }: CafeVisualProps) {
+export function CafeVisual({
+  label,
+  name,
+  src,
+  className,
+  loading = "lazy",
+}: CafeVisualProps) {
   if (src) {
     return (
       <div
@@ -42,10 +48,10 @@ export function CafeVisual({ label, name, src, className, loading = "lazy" }: Ca
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,var(--background)_0,transparent_32%),radial-gradient(circle_at_80%_0%,var(--muted)_0,transparent_35%)]" />
       <div className="relative flex w-full flex-col justify-end p-4">
         <div>
-          <p className="text-xs font-medium uppercase text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground uppercase">
             {label}
           </p>
-          <p className="mt-1 max-w-[18rem] text-lg font-medium leading-tight text-foreground">
+          <p className="mt-1 max-w-[18rem] text-lg leading-tight font-medium text-foreground">
             {name}
           </p>
         </div>

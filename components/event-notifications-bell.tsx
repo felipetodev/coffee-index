@@ -13,7 +13,9 @@ import { Button } from "@/components/ui/button"
 
 export function EventNotificationsBell() {
   const [open, setOpen] = useState(false)
-  const [notifications, setNotifications] = useState<EventNotificationViewModel[]>([])
+  const [notifications, setNotifications] = useState<
+    EventNotificationViewModel[]
+  >([])
   const [isPending, startTransition] = useTransition()
   const unreadCount = notifications.filter((item) => !item.readAt).length
 
@@ -63,12 +65,12 @@ export function EventNotificationsBell() {
         <BellIcon />
       </Button>
       {unreadCount > 0 ? (
-        <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-medium text-primary-foreground">
+        <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-medium text-primary-foreground">
           {unreadCount}
         </span>
       ) : null}
       {open ? (
-        <div className="absolute right-0 top-10 z-40 grid w-80 gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg">
+        <div className="absolute top-10 right-0 z-40 grid w-80 gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg">
           <div className="flex items-center justify-between gap-3">
             <p className="font-medium">Eventos</p>
             <span className="text-xs text-muted-foreground">
@@ -90,7 +92,8 @@ export function EventNotificationsBell() {
                 >
                   <span className="font-medium">{notification.title}</span>
                   <span className="text-muted-foreground">
-                    {notification.cafeName} · {formatDate(notification.startsAt)}
+                    {notification.cafeName} ·{" "}
+                    {formatDate(notification.startsAt)}
                   </span>
                 </Link>
               ))}

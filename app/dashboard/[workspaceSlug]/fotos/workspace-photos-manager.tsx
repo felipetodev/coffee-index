@@ -75,7 +75,8 @@ export function WorkspacePhotosManager({
         <CardHeader>
           <CardTitle>Subir fotos</CardTitle>
           <CardDescription>
-            JPG, PNG o WebP. Máximo {maxPhotoSizeBytes / (1024 * 1024)} MB por imagen
+            JPG, PNG o WebP. Máximo {maxPhotoSizeBytes / (1024 * 1024)} MB por
+            imagen
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -119,11 +120,7 @@ export function WorkspacePhotosManager({
           </Card>
         ) : (
           photos.map((photo, index) => (
-            <WorkspacePhotoCard
-              key={photo.id}
-              index={index}
-              photo={photo}
-            />
+            <WorkspacePhotoCard key={photo.id} index={index} photo={photo} />
           ))
         )}
       </div>
@@ -165,7 +162,7 @@ function WorkspacePhotoCard({
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           src={photo.url}
         />
-        <Badge className="absolute left-3 top-3" variant="secondary">
+        <Badge className="absolute top-3 left-3" variant="secondary">
           #{index + 1}
         </Badge>
       </div>

@@ -21,11 +21,7 @@ import { Input } from "@/components/ui/input"
 
 const initialState: WorkspaceProfileActionState = {}
 
-export function WorkspaceProfileForm({
-  data,
-}: {
-  data: WorkspaceProfileData
-}) {
+export function WorkspaceProfileForm({ data }: { data: WorkspaceProfileData }) {
   const [state, formAction, isPending] = useActionState(
     updateWorkspaceProfileAction,
     initialState
@@ -53,7 +49,11 @@ export function WorkspaceProfileForm({
       </CardHeader>
       <CardContent>
         <form action={formAction} className="grid gap-5">
-          <input name="workspaceSlug" type="hidden" value={data.workspace.slug} />
+          <input
+            name="workspaceSlug"
+            type="hidden"
+            value={data.workspace.slug}
+          />
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
@@ -286,7 +286,7 @@ function TextField({
     <label className="grid gap-2 text-sm font-medium">
       {label}
       <textarea
-        className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         defaultValue={defaultValue}
         name={name}
         placeholder={placeholder}

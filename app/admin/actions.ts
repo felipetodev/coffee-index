@@ -63,15 +63,18 @@ export async function approveSubmissionAction(formData: FormData) {
 
   const { data: workspace, error: workspaceError } = await supabase
     .from("workspaces")
-    .upsert({
-      clerk_org_id: clerkOrgId,
-      slug: publicSlug,
-      name: payload.name,
-      type: "cafe",
-      status: "active",
-      verification_status: "unverified",
-      created_from: "user_submission",
-    }, { onConflict: "slug" })
+    .upsert(
+      {
+        clerk_org_id: clerkOrgId,
+        slug: publicSlug,
+        name: payload.name,
+        type: "cafe",
+        status: "active",
+        verification_status: "unverified",
+        created_from: "user_submission",
+      },
+      { onConflict: "slug" }
+    )
     .select("id")
     .single()
 
@@ -81,18 +84,21 @@ export async function approveSubmissionAction(formData: FormData) {
 
   const { data: cafe, error: cafeError } = await supabase
     .from("cafes")
-    .upsert({
-      workspace_id: workspace.id,
-      slug: publicSlug,
-      name: payload.name,
-      commune: payload.commune,
-      description: payload.description,
-      contact_email: payload.contactEmail ?? null,
-      contact_phone: payload.contactPhone ?? null,
-      hours_text: normalizeSubmissionHours(payload.hours),
-      status: "published",
-      published_at: new Date().toISOString(),
-    }, { onConflict: "slug" })
+    .upsert(
+      {
+        workspace_id: workspace.id,
+        slug: publicSlug,
+        name: payload.name,
+        commune: payload.commune,
+        description: payload.description,
+        contact_email: payload.contactEmail ?? null,
+        contact_phone: payload.contactPhone ?? null,
+        hours_text: normalizeSubmissionHours(payload.hours),
+        status: "published",
+        published_at: new Date().toISOString(),
+      },
+      { onConflict: "slug" }
+    )
     .select("id")
     .single()
 
@@ -108,14 +114,15 @@ export async function approveSubmissionAction(formData: FormData) {
     insertFeatures(cafe.id, payload.features),
     insertMedia(cafe.id, payload.images ?? []),
     insertSocialLinks(cafe.id, payload),
-    supabase
-      .from("workspace_memberships")
-      .upsert({
+    supabase.from("workspace_memberships").upsert(
+      {
         workspace_id: workspace.id,
         clerk_org_id: clerkOrgId,
         clerk_user_id: submission.requester_clerk_user_id,
         role: "org:admin", // previous "org:cafe_owner" failed with 403, does not exist in Clerk roles.
-      }, { onConflict: "workspace_id,clerk_user_id" }),
+      },
+      { onConflict: "workspace_id,clerk_user_id" }
+    ),
   ])
 
   await supabase
@@ -128,12 +135,17 @@ export async function approveSubmissionAction(formData: FormData) {
     })
     .eq("id", submissionId)
 
-  await writeAuditLog(actorClerkUserId, "submission.approved", "cafe_submission", {
-    submissionId,
-    workspaceId: workspace.id,
-    cafeId: cafe.id,
-    slug: publicSlug,
-  })
+  await writeAuditLog(
+    actorClerkUserId,
+    "submission.approved",
+    "cafe_submission",
+    {
+      submissionId,
+      workspaceId: workspace.id,
+      cafeId: cafe.id,
+      slug: publicSlug,
+    }
+  )
 
   if (payload.contactEmail) {
     await sendTransactionalEmail({
@@ -157,9 +169,14 @@ export async function rejectSubmissionAction(formData: FormData) {
     .update({ status: "rejected", reviewed_at: new Date().toISOString() })
     .eq("id", submissionId)
 
-  await writeAuditLog(actorClerkUserId, "submission.rejected", "cafe_submission", {
-    submissionId,
-  })
+  await writeAuditLog(
+    actorClerkUserId,
+    "submission.rejected",
+    "cafe_submission",
+    {
+      submissionId,
+    }
+  )
 
   revalidatePath("/admin/submissions")
 }
@@ -198,8 +215,7 @@ export async function deleteAdminEventAction(formData: FormData) {
   }
 
   if (paths.length > 0) {
-    const { error: storageError } = await supabase
-      .storage
+    const { error: storageError } = await supabase.storage
       .from(eventMediaBucket)
       .remove(paths)
 
@@ -275,7 +291,8 @@ export async function deleteSubmissionWorkspaceAction(formData: FormData) {
     .update({
       workspace_id: null,
       cafe_id: null,
-      status: submission.status === "converted" ? "rejected" : submission.status,
+      status:
+        submission.status === "converted" ? "rejected" : submission.status,
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", submissionId)
@@ -300,7 +317,9 @@ export async function approveClaimAction(formData: FormData) {
 
   const { data: claim, error } = await supabase
     .from("claim_requests")
-    .select("id, workspace_id, requester_clerk_user_id, workspaces(id, slug, name, clerk_org_id)")
+    .select(
+      "id, workspace_id, requester_clerk_user_id, workspaces(id, slug, name, clerk_org_id)"
+    )
     .eq("id", claimId)
     .maybeSingle()
 
@@ -335,14 +354,15 @@ export async function approveClaimAction(formData: FormData) {
         verified_at: new Date().toISOString(),
       })
       .eq("id", workspace.id),
-    supabase
-      .from("workspace_memberships")
-      .upsert({
+    supabase.from("workspace_memberships").upsert(
+      {
         workspace_id: workspace.id,
         clerk_org_id: clerkOrgId,
         clerk_user_id: claim.requester_clerk_user_id,
         role: "org:admin", // previous "org:cafe_owner" failed with 403, does not exist in Clerk roles.
-      }, { onConflict: "workspace_id,clerk_user_id" }),
+      },
+      { onConflict: "workspace_id,clerk_user_id" }
+    ),
     supabase
       .from("claim_requests")
       .update({ status: "approved", reviewed_at: new Date().toISOString() })
@@ -505,7 +525,11 @@ async function getApprovalSlug(baseSlug: string) {
     const candidate = `${baseSlug}-${suffix}`
     const [{ data: cafe }, { data: workspace }] = await Promise.all([
       supabase.from("cafes").select("id").eq("slug", candidate).maybeSingle(),
-      supabase.from("workspaces").select("id").eq("slug", candidate).maybeSingle(),
+      supabase
+        .from("workspaces")
+        .select("id")
+        .eq("slug", candidate)
+        .maybeSingle(),
     ])
 
     if (!cafe && !workspace) {
@@ -516,7 +540,11 @@ async function getApprovalSlug(baseSlug: string) {
   throw new Error("No se pudo generar un slug disponible para este local.")
 }
 
-async function insertLocations(cafeId: string, addresses: string[], commune: string) {
+async function insertLocations(
+  cafeId: string,
+  addresses: string[],
+  commune: string
+) {
   const supabase = requireSupabaseAdmin()
 
   if (addresses.length === 0) {
@@ -544,7 +572,9 @@ async function insertTags(cafeId: string, tags: string[]) {
 
   for (const tag of tags) {
     const slug = slugify(tag)
-    await supabase.from("tags").upsert({ slug, name: tag }, { onConflict: "slug" })
+    await supabase
+      .from("tags")
+      .upsert({ slug, name: tag }, { onConflict: "slug" })
     await supabase.from("cafe_tags").upsert({ cafe_id: cafeId, tag_slug: slug })
   }
 }
@@ -564,7 +594,10 @@ async function insertFeatures(cafeId: string, features: string[]) {
   }
 }
 
-async function insertMedia(cafeId: string, images: NonNullable<CafeSubmissionPayload["images"]>) {
+async function insertMedia(
+  cafeId: string,
+  images: NonNullable<CafeSubmissionPayload["images"]>
+) {
   const supabase = requireSupabaseAdmin()
 
   if (images.length === 0) {
@@ -585,10 +618,15 @@ async function insertMedia(cafeId: string, images: NonNullable<CafeSubmissionPay
   )
 }
 
-async function insertSocialLinks(cafeId: string, payload: CafeSubmissionPayload) {
+async function insertSocialLinks(
+  cafeId: string,
+  payload: CafeSubmissionPayload
+) {
   const supabase = requireSupabaseAdmin()
 
-  await supabase.from("cafe_social_links").insert(createSocialLinkRows(cafeId, payload))
+  await supabase
+    .from("cafe_social_links")
+    .insert(createSocialLinkRows(cafeId, payload))
 }
 
 async function writeAuditLog(

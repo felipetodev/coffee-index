@@ -46,8 +46,15 @@ export function EventImageCarousel({
   }
 
   return (
-    <Carousel className="border overflow-hidden rounded-lg bg-muted" opts={{ loop: images.length > 1 }} setApi={setApi}>
-      <Badge className="absolute right-3 top-3 z-10 bg-background/95 dark:bg-transparent shadow-sm backdrop-blur" variant="outline">
+    <Carousel
+      className="overflow-hidden rounded-lg border bg-muted"
+      opts={{ loop: images.length > 1 }}
+      setApi={setApi}
+    >
+      <Badge
+        className="absolute top-3 right-3 z-10 bg-background/95 shadow-sm backdrop-blur dark:bg-transparent"
+        variant="outline"
+      >
         {current} de {images.length}
       </Badge>
       <CarouselContent className="ml-0">

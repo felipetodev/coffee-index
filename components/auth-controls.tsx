@@ -1,4 +1,3 @@
-
 "use client"
 
 import {
@@ -33,7 +32,7 @@ function ClerkAuthControls() {
       <SignInButton mode="modal">
         <Button
           aria-label="Sign in to your account"
-          className="h-10 rounded-full size-8 shadow-sm"
+          className="size-8 h-10 rounded-full shadow-sm"
           size="sm"
           variant="outline"
         >

@@ -36,7 +36,11 @@ export function CafeSubmissionForm({ disabled }: { disabled: boolean }) {
           <Field label="Nombre del local" name="name" required />
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Comuna" name="commune" required />
-            <Field label="Email de contacto (Opcional)" name="contactEmail" type="email" />
+            <Field
+              label="Email de contacto (Opcional)"
+              name="contactEmail"
+              type="email"
+            />
           </div>
           <Field label="Teléfono de contacto (Opcional)" name="contactPhone" />
           <TextField
@@ -59,19 +63,45 @@ export function CafeSubmissionForm({ disabled }: { disabled: boolean }) {
                 El campo de Instagram es obligatorio para completar registro.
               </p>
             </div>
-            <Field label="Website" name="website" type="url" placeholder="https://..." />
+            <Field
+              label="Website"
+              name="website"
+              type="url"
+              placeholder="https://..."
+            />
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Instagram" name="instagram" placeholder="@tu_local" required />
+              <Field
+                label="Instagram"
+                name="instagram"
+                placeholder="@tu_local"
+                required
+              />
               <Field label="TikTok" name="tiktok" placeholder="@tu_local" />
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label="X (Twitter)" name="x" placeholder="@tu_local" />
-              <Field label="Otro" name="otherSocial" placeholder="Link o usuario" />
+              <Field
+                label="Otro"
+                name="otherSocial"
+                placeholder="Link o usuario"
+              />
             </div>
           </div>
-          <Field label="Features" name="features" placeholder="wifi, enchufes, terraza" />
-          <Field label="Tags" name="tags" placeholder="co-working, brunch, stand-up" />
-          <Button className="w-fit" disabled={disabled || isPending} type="submit">
+          <Field
+            label="Features"
+            name="features"
+            placeholder="wifi, enchufes, terraza"
+          />
+          <Field
+            label="Tags"
+            name="tags"
+            placeholder="co-working, brunch, stand-up"
+          />
+          <Button
+            className="w-fit"
+            disabled={disabled || isPending}
+            type="submit"
+          >
             <SendIcon data-icon="inline-start" />
             {isPending ? "Enviando..." : "Enviar local"}
           </Button>
@@ -97,7 +127,12 @@ function Field({
   return (
     <label className="grid gap-2 text-sm font-medium">
       {label}
-      <Input name={name} type={type} placeholder={placeholder} required={required} />
+      <Input
+        name={name}
+        type={type}
+        placeholder={placeholder}
+        required={required}
+      />
     </label>
   )
 }
@@ -117,7 +152,7 @@ function TextField({
     <label className="grid gap-2 text-sm font-medium">
       {label}
       <textarea
-        className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         name={name}
         placeholder={placeholder}
         required={required}

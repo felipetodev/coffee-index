@@ -22,7 +22,8 @@ export default async function AdminEventsPage() {
       <div>
         <h2 className="text-xl font-medium">Eventos</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Revisa todos los eventos creados desde workspaces y elimina entradas si es necesario.
+          Revisa todos los eventos creados desde workspaces y elimina entradas
+          si es necesario.
         </p>
       </div>
       <div className="grid gap-4">
@@ -31,21 +32,35 @@ export default async function AdminEventsPage() {
             <CardHeader className="flex-row items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant={event.status === "published" ? "default" : "secondary"}>
+                  <Badge
+                    variant={
+                      event.status === "published" ? "default" : "secondary"
+                    }
+                  >
                     {event.status}
                   </Badge>
-                  {event.isFinished ? <Badge variant="secondary">Finalizado</Badge> : null}
+                  {event.isFinished ? (
+                    <Badge variant="secondary">Finalizado</Badge>
+                  ) : null}
                 </div>
                 <div className="mt-2">
                   <Button
                     aria-label="Ver ficha pública"
                     nativeButton={false}
-                    render={<Link className="w-full space-x-1.5" href={`/eventos/${event.slug}`} />}
+                    render={
+                      <Link
+                        className="w-full space-x-1.5"
+                        href={`/eventos/${event.slug}`}
+                      />
+                    }
                     size="icon-xs"
                     variant="ghost"
                   >
                     <CardTitle>{event.title}</CardTitle>
-                    <ExternalLinkIcon className="size-3.5" data-icon="inline-end" />
+                    <ExternalLinkIcon
+                      className="size-3.5"
+                      data-icon="inline-end"
+                    />
                   </Button>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -54,10 +69,10 @@ export default async function AdminEventsPage() {
               </div>
             </CardHeader>
             <CardContent className="grid gap-4">
-              <p className="line-clamp-2 text-sm leading-6 text-muted-foreground text-pretty">
+              <p className="line-clamp-2 text-sm leading-6 text-pretty text-muted-foreground">
                 {event.description}
               </p>
-              <div className="grid gap-2 text-xs md:text-sm text-muted-foreground">
+              <div className="grid gap-2 text-xs text-muted-foreground md:text-sm">
                 <span className="flex items-center gap-2">
                   <CalendarClockIcon className="size-4" />
                   {formatDate(event.startsAt)} - {formatDate(event.endsAt)}

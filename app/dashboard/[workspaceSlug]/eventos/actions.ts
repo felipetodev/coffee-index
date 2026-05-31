@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache"
 import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 
-import { isPlatformAdmin, requireCurrentUserId } from "@/lib/auth/platform-admin"
+import {
+  isPlatformAdmin,
+  requireCurrentUserId,
+} from "@/lib/auth/platform-admin"
 import { eventMediaBucket, isWorkspaceManagerRole } from "@/lib/data/events"
 import { slugify } from "@/lib/slug"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
@@ -385,8 +388,7 @@ async function uploadEventImage({
 
   const storagePath = `events/${workspaceSlug}/${eventSlug}/${randomUUID()}.${extension}`
   const { error } = await requireSupabaseAdmin()
-    .storage
-    .from(eventMediaBucket)
+    .storage.from(eventMediaBucket)
     .upload(storagePath, Buffer.from(await file.arrayBuffer()), {
       contentType: file.type,
       upsert: false,
@@ -468,7 +470,10 @@ async function createNotificationsForFavoriteUsers({
   }
 }
 
-async function refreshNotificationsForEvent(eventId: string, expiresAt: string) {
+async function refreshNotificationsForEvent(
+  eventId: string,
+  expiresAt: string
+) {
   const { error } = await requireSupabaseAdmin()
     .from("event_notifications")
     .update({ expires_at: expiresAt })
@@ -487,8 +492,7 @@ async function removeEventImages(paths: string[]) {
   }
 
   const { error } = await requireSupabaseAdmin()
-    .storage
-    .from(eventMediaBucket)
+    .storage.from(eventMediaBucket)
     .remove(uniquePaths)
 
   if (error) {
@@ -506,7 +510,10 @@ function validateImageFile(file: File) {
   }
 }
 
-function revalidateEventPaths(context: WorkspaceEventContext, eventSlug?: string) {
+function revalidateEventPaths(
+  context: WorkspaceEventContext,
+  eventSlug?: string
+) {
   revalidatePath(`/dashboard/${context.workspaceSlug}/eventos`)
   revalidatePath("/feed")
   revalidatePath("/feed/explorar")
@@ -573,7 +580,10 @@ function firstRelation<T>(value: T | T[] | null | undefined) {
 }
 
 function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as Record<string, unknown> | null | undefined
+  const claims = session.sessionClaims as
+    | Record<string, unknown>
+    | null
+    | undefined
   const claimRole = claims?.org_role
 
   if (typeof claimRole === "string") {
@@ -582,5 +592,7 @@ function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
 
   const sessionWithRole = session as typeof session & { orgRole?: unknown }
 
-  return typeof sessionWithRole.orgRole === "string" ? sessionWithRole.orgRole : ""
+  return typeof sessionWithRole.orgRole === "string"
+    ? sessionWithRole.orgRole
+    : ""
 }

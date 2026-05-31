@@ -32,15 +32,26 @@ export function SubmissionActions({
     <div className="flex flex-wrap gap-2">
       {showReviewActions && (
         <>
-          <form action={approveAction} onSubmit={() => setPendingAction("approve")}>
+          <form
+            action={approveAction}
+            onSubmit={() => setPendingAction("approve")}
+          >
             <input name="submissionId" type="hidden" value={submissionId} />
             <Button disabled={isPending} size="sm" type="submit">
               {pendingAction === "approve" ? "Aprobando..." : "Aprobar"}
             </Button>
           </form>
-          <form action={rejectAction} onSubmit={() => setPendingAction("reject")}>
+          <form
+            action={rejectAction}
+            onSubmit={() => setPendingAction("reject")}
+          >
             <input name="submissionId" type="hidden" value={submissionId} />
-            <Button disabled={isPending} size="sm" type="submit" variant="outline">
+            <Button
+              disabled={isPending}
+              size="sm"
+              type="submit"
+              variant="outline"
+            >
               {pendingAction === "reject" ? "Rechazando..." : "Rechazar"}
             </Button>
           </form>
@@ -65,9 +76,16 @@ export function SubmissionActions({
         >
           <input name="submissionId" type="hidden" value={submissionId} />
           <input name="workspaceId" type="hidden" value={workspaceId} />
-          <Button disabled={isPending} size="sm" type="submit" variant="destructive">
+          <Button
+            disabled={isPending}
+            size="sm"
+            type="submit"
+            variant="destructive"
+          >
             <Trash2Icon data-icon="inline-start" />
-            {pendingAction === "delete" ? "Eliminando..." : "Eliminar workspace"}
+            {pendingAction === "delete"
+              ? "Eliminando..."
+              : "Eliminar workspace"}
           </Button>
         </form>
       )}

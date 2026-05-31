@@ -24,7 +24,8 @@ export default async function WorkspacePhotosPage({
       <Card className="rounded-lg border-green-500/30 bg-green-500/5">
         <CardContent className="pt-6 text-sm text-muted-foreground">
           Las fotos que subas aquí se publican de inmediato en el catálogo.
-          Reemplazar o eliminar una imagen también borra el archivo anterior de tu espacio.
+          Reemplazar o eliminar una imagen también borra el archivo anterior de
+          tu espacio.
         </CardContent>
       </Card>
       <WorkspacePhotosManager

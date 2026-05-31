@@ -27,23 +27,25 @@ export async function checkCafeDuplicateByInstagram(
     }
   }
 
-  const [
-    { data: socialLink, error: socialLinkError },
-    { data: submission },
-  ] = await Promise.all([
-    supabase
-      .from("cafe_social_links")
-      .select("id")
-      .eq("platform", "instagram")
-      .eq("normalized_handle", instagramHandle)
-      .maybeSingle(),
-    getActiveSubmission(instagramHandle, options.excludeSubmissionId),
-  ])
+  const [{ data: socialLink, error: socialLinkError }, { data: submission }] =
+    await Promise.all([
+      supabase
+        .from("cafe_social_links")
+        .select("id")
+        .eq("platform", "instagram")
+        .eq("normalized_handle", instagramHandle)
+        .maybeSingle(),
+      getActiveSubmission(instagramHandle, options.excludeSubmissionId),
+    ])
 
   if (socialLinkError) {
-    logSupabaseError("checkCafeDuplicateByInstagram (socialLink)", socialLinkError, {
-      instagramHandle,
-    })
+    logSupabaseError(
+      "checkCafeDuplicateByInstagram (socialLink)",
+      socialLinkError,
+      {
+        instagramHandle,
+      }
+    )
   }
 
   return {

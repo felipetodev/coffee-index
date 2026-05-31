@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { auth } from "@clerk/nextjs/server"
 
-import { isPlatformAdmin, requireCurrentUserId } from "@/lib/auth/platform-admin"
+import {
+  isPlatformAdmin,
+  requireCurrentUserId,
+} from "@/lib/auth/platform-admin"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 import { cafeMediaBucket } from "./data"
@@ -30,19 +33,15 @@ type CafeMediaRecord = {
   cafes:
     | {
         slug: string
-        workspaces:
-          | {
-              slug: string
-            }
-          | null
+        workspaces: {
+          slug: string
+        } | null
       }
     | {
         slug: string
-        workspaces:
-          | {
-              slug: string
-            }
-          | null
+        workspaces: {
+          slug: string
+        } | null
       }[]
     | null
 }
@@ -179,7 +178,9 @@ export async function replaceWorkspacePhotoAction(
       .update({
         storage_bucket: cafeMediaBucket,
         storage_path: newPath,
-        alt: cleanAltText(String(formData.get("alt") ?? currentPhoto.alt ?? "")),
+        alt: cleanAltText(
+          String(formData.get("alt") ?? currentPhoto.alt ?? "")
+        ),
         status: "approved",
       })
       .eq("id", photoId)
@@ -310,7 +311,9 @@ async function requireWorkspacePhotoManager(
     const orgRole = getCurrentOrgRole(session)
 
     if (session.orgSlug !== workspaceSlug || !photoManagerRoles.has(orgRole)) {
-      throw new Error("No tienes permisos para administrar fotos de este espacio.")
+      throw new Error(
+        "No tienes permisos para administrar fotos de este espacio."
+      )
     }
   }
 
@@ -325,7 +328,9 @@ async function getAuthorizedPhoto(photoId: string) {
   const supabase = requireSupabaseAdmin()
   const { data, error } = await supabase
     .from("cafe_media")
-    .select("id, cafe_id, storage_bucket, storage_path, alt, sort_order, cafes(slug, workspaces(slug))")
+    .select(
+      "id, cafe_id, storage_bucket, storage_path, alt, sort_order, cafes(slug, workspaces(slug))"
+    )
     .eq("id", photoId)
     .maybeSingle()
 
@@ -361,8 +366,7 @@ async function uploadPhotoFile({
 
   const storagePath = `cafes/${cafeSlug}/${randomUUID()}.${extension}`
   const { error } = await requireSupabaseAdmin()
-    .storage
-    .from(cafeMediaBucket)
+    .storage.from(cafeMediaBucket)
     .upload(storagePath, Buffer.from(await file.arrayBuffer()), {
       contentType: file.type,
       upsert: false,
@@ -386,8 +390,7 @@ async function removeStorageObjects(
   }
 
   const { error } = await requireSupabaseAdmin()
-    .storage
-    .from(cafeMediaBucket)
+    .storage.from(cafeMediaBucket)
     .remove(uniquePaths)
 
   if (error) {
@@ -405,7 +408,9 @@ function validateImageFile(file: File) {
   }
 
   if (file.size > maxPhotoSizeBytes) {
-    throw new Error(`Cada imagen debe pesar ${maxPhotoSizeBytes / (1024 * 1024)} MB o menos.`)
+    throw new Error(
+      `Cada imagen debe pesar ${maxPhotoSizeBytes / (1024 * 1024)} MB o menos.`
+    )
   }
 }
 
@@ -459,7 +464,10 @@ function firstRelation<T>(value: T | T[] | null | undefined) {
 }
 
 function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as Record<string, unknown> | null | undefined
+  const claims = session.sessionClaims as
+    | Record<string, unknown>
+    | null
+    | undefined
   const claimRole = claims?.org_role
 
   if (typeof claimRole === "string") {
@@ -468,5 +476,7 @@ function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
 
   const sessionWithRole = session as typeof session & { orgRole?: unknown }
 
-  return typeof sessionWithRole.orgRole === "string" ? sessionWithRole.orgRole : ""
+  return typeof sessionWithRole.orgRole === "string"
+    ? sessionWithRole.orgRole
+    : ""
 }

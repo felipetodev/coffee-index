@@ -48,7 +48,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (event.type === "organization.created" || event.type === "organization.updated") {
+  if (
+    event.type === "organization.created" ||
+    event.type === "organization.updated"
+  ) {
     const { error } = await supabase
       .from("workspaces")
       .update({
@@ -72,7 +75,10 @@ export async function POST(req: NextRequest) {
       .eq("clerk_org_id", event.data.id)
 
     if (workspaceError) {
-      return webhookError("Could not archive organization workspace", workspaceError)
+      return webhookError(
+        "Could not archive organization workspace",
+        workspaceError
+      )
     }
 
     const { error: membershipsError } = await supabase
@@ -81,7 +87,10 @@ export async function POST(req: NextRequest) {
       .eq("clerk_org_id", event.data.id)
 
     if (membershipsError) {
-      return webhookError("Could not delete organization memberships", membershipsError)
+      return webhookError(
+        "Could not delete organization memberships",
+        membershipsError
+      )
     }
   }
 
@@ -92,14 +101,15 @@ export async function POST(req: NextRequest) {
     const workspace = await getWorkspaceByOrgId(event.data.organization.id)
 
     if (workspace) {
-      const { error } = await supabase
-        .from("workspace_memberships")
-        .upsert({
+      const { error } = await supabase.from("workspace_memberships").upsert(
+        {
           workspace_id: workspace.id,
           clerk_org_id: event.data.organization.id,
           clerk_user_id: event.data.public_user_data.user_id,
           role: event.data.role,
-        }, { onConflict: "workspace_id,clerk_user_id" })
+        },
+        { onConflict: "workspace_id,clerk_user_id" }
+      )
 
       if (error) {
         return webhookError("Could not sync organization membership", error)
@@ -141,7 +151,10 @@ async function getWorkspaceByOrgId(clerkOrgId: string) {
 function webhookError(message: string, error: { message: string }) {
   if (process.env.NODE_ENV === "development") {
     console.error(message, error)
-    return Response.json({ error: message, detail: error.message }, { status: 500 })
+    return Response.json(
+      { error: message, detail: error.message },
+      { status: 500 }
+    )
   }
 
   return new Response("Webhook sync failed", { status: 500 })

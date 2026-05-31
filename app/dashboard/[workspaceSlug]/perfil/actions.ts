@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache"
 import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 
-import { isPlatformAdmin, requireCurrentUserId } from "@/lib/auth/platform-admin"
+import {
+  isPlatformAdmin,
+  requireCurrentUserId,
+} from "@/lib/auth/platform-admin"
 import { slugify } from "@/lib/slug"
 import {
   normalizeSocialHandle,
@@ -140,7 +143,10 @@ async function requireWorkspaceProfileManager(
   if (!platformAdmin) {
     const orgRole = getCurrentOrgRole(session)
 
-    if (session.orgSlug !== workspaceSlug || !profileManagerRoles.has(orgRole)) {
+    if (
+      session.orgSlug !== workspaceSlug ||
+      !profileManagerRoles.has(orgRole)
+    ) {
       throw new Error("No tienes permisos para editar este perfil.")
     }
   }
@@ -389,7 +395,10 @@ function firstRelation<T>(value: T | T[] | null | undefined) {
 }
 
 function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as Record<string, unknown> | null | undefined
+  const claims = session.sessionClaims as
+    | Record<string, unknown>
+    | null
+    | undefined
   const claimRole = claims?.org_role
 
   if (typeof claimRole === "string") {
@@ -398,5 +407,7 @@ function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
 
   const sessionWithRole = session as typeof session & { orgRole?: unknown }
 
-  return typeof sessionWithRole.orgRole === "string" ? sessionWithRole.orgRole : ""
+  return typeof sessionWithRole.orgRole === "string"
+    ? sessionWithRole.orgRole
+    : ""
 }

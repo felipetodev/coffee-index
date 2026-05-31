@@ -126,7 +126,7 @@ function GeocodedCafeLocation({
     <>
       {position && <Marker position={position} title={name} />}
       {addresses.length > 1 && (
-        <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] gap-2 overflow-x-auto rounded-lg bg-background/90 p-2 shadow-sm ring-1 ring-border backdrop-blur">
+        <div className="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] gap-2 overflow-x-auto rounded-lg bg-background/90 p-2 shadow-sm ring-1 ring-border backdrop-blur">
           {addresses.map((address) => (
             <Button
               key={address}

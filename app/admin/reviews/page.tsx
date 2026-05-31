@@ -47,12 +47,17 @@ export default async function AdminReviewsPage() {
               <div className="flex gap-1 text-amber-500">
                 {[1, 2, 3, 4, 5].map((value) => (
                   <StarIcon
-                    className={cn("size-4", value <= review.rating && "fill-current")}
+                    className={cn(
+                      "size-4",
+                      value <= review.rating && "fill-current"
+                    )}
                     key={value}
                   />
                 ))}
               </div>
-              <p className="text-sm leading-6 text-muted-foreground">{review.body}</p>
+              <p className="text-sm leading-6 text-muted-foreground">
+                {review.body}
+              </p>
               {review.media.length > 0 && (
                 <div className="grid gap-2 sm:grid-cols-3">
                   {review.media.map((media) => (
