@@ -56,7 +56,7 @@ export function EventComments({
             <input name="eventId" type="hidden" value={eventId} />
             <input name="eventSlug" type="hidden" value={eventSlug} />
             <textarea
-              className="min-h-24 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="min-h-24 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               name="body"
               placeholder="Comenta o pregunta algo sobre este evento..."
               required
@@ -79,12 +79,12 @@ export function EventComments({
             </p>
           ) : (
             comments.map((comment) => (
-            <CommentThread
-              canManage={canManage}
-              cafeName={cafeName}
-              comment={comment}
-              eventId={eventId}
-              eventSlug={eventSlug}
+              <CommentThread
+                canManage={canManage}
+                cafeName={cafeName}
+                comment={comment}
+                eventId={eventId}
+                eventSlug={eventSlug}
                 key={comment.id}
               />
             ))
@@ -132,7 +132,11 @@ function CommentThread({
         </div>
       ) : null}
       {canManage ? (
-        <ReplyForm eventId={eventId} eventSlug={eventSlug} parentId={comment.id} />
+        <ReplyForm
+          eventId={eventId}
+          eventSlug={eventSlug}
+          parentId={comment.id}
+        />
       ) : null}
     </div>
   )
@@ -166,7 +170,7 @@ function CommentBubble({
             {comment.isWorkspaceReply ? cafeName : comment.authorName}
           </span>
           {comment.isWorkspaceReply ? (
-            <VerifiedIcon className="text-[#3295F6] size-3" />
+            <VerifiedIcon className="size-3 text-[#3295F6]" />
           ) : null}
           <span className="text-xs text-muted-foreground">
             {formatRelative(comment.createdAt)}
@@ -177,7 +181,12 @@ function CommentBubble({
             <input name="eventId" type="hidden" value={eventId} />
             <input name="eventSlug" type="hidden" value={eventSlug} />
             <input name="commentId" type="hidden" value={comment.id} />
-            <Button disabled={isPending} size="icon-xs" type="submit" variant="ghost">
+            <Button
+              disabled={isPending}
+              size="icon-xs"
+              type="submit"
+              variant="ghost"
+            >
               <Trash2Icon />
               <span className="sr-only">Ocultar comentario</span>
             </Button>
@@ -212,12 +221,18 @@ function ReplyForm({
       <input name="parentId" type="hidden" value={parentId} />
       <input name="isWorkspaceReply" type="hidden" value="true" />
       <textarea
-        className="min-h-16 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="min-h-16 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         name="body"
         placeholder="Responder como local..."
         required
       />
-      <Button className="w-fit" disabled={isPending} size="sm" type="submit" variant="outline">
+      <Button
+        className="w-fit"
+        disabled={isPending}
+        size="sm"
+        type="submit"
+        variant="outline"
+      >
         <SendIcon data-icon="inline-start" />
         Responder
       </Button>

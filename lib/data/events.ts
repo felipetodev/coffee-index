@@ -361,7 +361,9 @@ export async function getFavoriteFeedEvents(): Promise<EventViewModel[]> {
     .eq("clerk_user_id", userId)
 
   if (favoritesError) {
-    logSupabaseError("getFavoriteFeedEvents (favorites)", favoritesError, { userId })
+    logSupabaseError("getFavoriteFeedEvents (favorites)", favoritesError, {
+      userId,
+    })
     return []
   }
 
@@ -400,7 +402,9 @@ export async function getExploreEvents(): Promise<EventViewModel[]> {
     return []
   }
 
-  const favoriteWorkspaceIds = userId ? await getFavoriteWorkspaceIds(userId) : []
+  const favoriteWorkspaceIds = userId
+    ? await getFavoriteWorkspaceIds(userId)
+    : []
   let query = supabase
     .from("events")
     .select(eventSelect)
@@ -409,7 +413,11 @@ export async function getExploreEvents(): Promise<EventViewModel[]> {
     .limit(80)
 
   if (favoriteWorkspaceIds.length > 0) {
-    query = query.not("workspace_id", "in", `(${favoriteWorkspaceIds.join(",")})`)
+    query = query.not(
+      "workspace_id",
+      "in",
+      `(${favoriteWorkspaceIds.join(",")})`
+    )
   }
 
   const { data, error } = await query
@@ -510,7 +518,10 @@ export async function viewerCanManageEvent(eventId: string, userId: string) {
   } | null
   const workspace = firstRelation(event?.workspaces)
 
-  return workspace?.slug === session.orgSlug && isWorkspaceManagerRole(getCurrentOrgRole(session))
+  return (
+    workspace?.slug === session.orgSlug &&
+    isWorkspaceManagerRole(getCurrentOrgRole(session))
+  )
 }
 
 export function isWorkspaceManagerRole(role: string) {
@@ -565,7 +576,9 @@ async function getWorkspaceIdsForCafeIds(cafeIds: string[]) {
     .in("id", uniqueCafeIds)
 
   if (error) {
-    logSupabaseError("getWorkspaceIdsForCafeIds", error, { cafeIds: uniqueCafeIds })
+    logSupabaseError("getWorkspaceIdsForCafeIds", error, {
+      cafeIds: uniqueCafeIds,
+    })
     return []
   }
 
@@ -573,7 +586,10 @@ async function getWorkspaceIdsForCafeIds(cafeIds: string[]) {
     ...new Set(
       (data ?? [])
         .map((cafe) => cafe.workspace_id)
-        .filter((workspaceId): workspaceId is string => typeof workspaceId === "string")
+        .filter(
+          (workspaceId): workspaceId is string =>
+            typeof workspaceId === "string"
+        )
     ),
   ]
 }
@@ -587,7 +603,9 @@ async function getEventComments(eventId: string) {
 
   const { data, error } = await supabase
     .from("event_comments")
-    .select("id, parent_id, author_clerk_user_id, body, is_workspace_reply, created_at")
+    .select(
+      "id, parent_id, author_clerk_user_id, body, is_workspace_reply, created_at"
+    )
     .eq("event_id", eventId)
     .is("hidden_at", null)
     .order("created_at", { ascending: true })
@@ -599,7 +617,9 @@ async function getEventComments(eventId: string) {
   }
 
   const rows = data as unknown as EventCommentRow[]
-  const profiles = await getProfilesByUserId(rows.map((row) => row.author_clerk_user_id))
+  const profiles = await getProfilesByUserId(
+    rows.map((row) => row.author_clerk_user_id)
+  )
   const mapped = rows.map((row) => mapCommentRow(row, profiles))
   const byParent = new Map<string | null, EventCommentViewModel[]>()
 
@@ -676,7 +696,9 @@ function mapEventRow(row: EventRow): EventViewModel {
 function mapMediaRow(row: EventMediaRow): EventMediaViewModel {
   const bucket = row.storage_bucket ?? eventMediaBucket
   const supabase = createPublicSupabaseClient() ?? createSupabaseAdminClient()
-  const { data } = supabase?.storage.from(bucket).getPublicUrl(row.storage_path) ?? {
+  const { data } = supabase?.storage
+    .from(bucket)
+    .getPublicUrl(row.storage_path) ?? {
     data: { publicUrl: row.storage_path },
   }
 
@@ -712,7 +734,10 @@ function firstRelation<T>(value: T | T[] | null | undefined) {
 }
 
 function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as Record<string, unknown> | null | undefined
+  const claims = session.sessionClaims as
+    | Record<string, unknown>
+    | null
+    | undefined
   const claimRole = claims?.org_role
 
   if (typeof claimRole === "string") {
@@ -721,7 +746,9 @@ function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
 
   const sessionWithRole = session as typeof session & { orgRole?: unknown }
 
-  return typeof sessionWithRole.orgRole === "string" ? sessionWithRole.orgRole : ""
+  return typeof sessionWithRole.orgRole === "string"
+    ? sessionWithRole.orgRole
+    : ""
 }
 
 const eventSelect = `

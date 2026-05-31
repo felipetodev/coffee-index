@@ -10,7 +10,9 @@ export async function getEventNotificationsAction() {
   return getActiveEventNotifications(userId)
 }
 
-export async function markEventNotificationsReadAction(notificationIds: string[]) {
+export async function markEventNotificationsReadAction(
+  notificationIds: string[]
+) {
   const userId = await requireCurrentUserId()
   const ids = notificationIds.filter(Boolean)
 

@@ -8,7 +8,9 @@ import type {
   WorkspaceViewModel,
 } from "@/lib/types"
 
-export async function getAdminSubmissions(): Promise<CafeSubmissionViewModel[]> {
+export async function getAdminSubmissions(): Promise<
+  CafeSubmissionViewModel[]
+> {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -39,7 +41,9 @@ export async function getAdminSubmissions(): Promise<CafeSubmissionViewModel[]> 
   }))
 }
 
-export async function getAdminClaimRequests(): Promise<ClaimRequestViewModel[]> {
+export async function getAdminClaimRequests(): Promise<
+  ClaimRequestViewModel[]
+> {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {

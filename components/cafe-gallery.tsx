@@ -41,9 +41,7 @@ export function CafeGallery({
   loadImageEager,
 }: CafeGalleryProps) {
   const galleryImages =
-    images.length > 0
-      ? images
-      : [{ label: "Foto por confirmar" }]
+    images.length > 0 ? images : [{ label: "Foto por confirmar" }]
 
   return (
     <div className="relative">
@@ -53,7 +51,7 @@ export function CafeGallery({
             <CarouselItem key={image.src ?? image.label}>
               {image.href ? (
                 <Link
-                  className="block focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="block focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   href={image.href}
                 >
                   <CafeVisual
@@ -112,7 +110,7 @@ function AllCafePhotosDialog({
         className="cursor-pointer"
         render={
           <Button
-            className="absolute bottom-4 right-4 bg-background/95 shadow-sm backdrop-blur hover:bg-background"
+            className="absolute right-4 bottom-4 bg-background/95 shadow-sm backdrop-blur hover:bg-background"
             variant="outline"
             size="sm"
           />
@@ -142,7 +140,9 @@ function AllCafePhotosDialog({
                   <img
                     src={image.src}
                     alt={`${name}: ${image.label}`}
-                    className={loadedImages[image.key] ? "h-auto w-full" : "hidden"}
+                    className={
+                      loadedImages[image.key] ? "h-auto w-full" : "hidden"
+                    }
                     // loading="lazy"
                     onLoad={() =>
                       setLoadedImages((current) => ({

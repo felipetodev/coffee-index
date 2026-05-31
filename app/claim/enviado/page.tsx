@@ -11,7 +11,11 @@ export default function ClaimSubmittedPage() {
           Revisaremos la información y te contactaremos para transferir el
           workspace si todo está correcto.
         </p>
-        <Button className="mt-4" nativeButton={false} render={<Link href="/" />}>
+        <Button
+          className="mt-4"
+          nativeButton={false}
+          render={<Link href="/" />}
+        >
           Volver al catálogo
         </Button>
       </div>

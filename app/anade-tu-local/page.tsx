@@ -52,9 +52,11 @@ export default async function AddCafePage({
             <Card className="rounded-lg border-green-500/40 bg-green-500/5">
               <CardContent className="pt-6 text-sm">
                 Recibimos tu solicitud. La revisaremos antes de publicarla o
-                asociarla a un workspace real y nos pondremos en contacto contigo.
+                asociarla a un workspace real y nos pondremos en contacto
+                contigo.
                 <span className="block">
-                ¡Gracias por ayudar a crecer la comunidad de The Coffee Index! ☕
+                  ¡Gracias por ayudar a crecer la comunidad de The Coffee Index!
+                  ☕
                 </span>
               </CardContent>
             </Card>
@@ -78,7 +80,11 @@ export default async function AddCafePage({
                   El ingreso requiere cuenta para poder revisar el local,
                   contactarte y crear el workspace si se aprueba.
                 </p>
-                <Button className="w-fit" nativeButton={false} render={<Link href="/sign-in" />}>
+                <Button
+                  className="w-fit"
+                  nativeButton={false}
+                  render={<Link href="/sign-in" />}
+                >
                   Entrar
                 </Button>
               </CardContent>

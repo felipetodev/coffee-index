@@ -35,7 +35,11 @@ export default async function AdminSubmissionsPage() {
                     : ""}
                 </p>
               </div>
-              <Badge variant={submission.status === "pending" ? "default" : "secondary"}>
+              <Badge
+                variant={
+                  submission.status === "pending" ? "default" : "secondary"
+                }
+              >
                 {submission.status}
               </Badge>
             </CardHeader>
@@ -56,7 +60,9 @@ export default async function AdminSubmissionsPage() {
                   nativeButton={false}
                   render={
                     <a
-                      href={submissionInstagramUrl(submission.payload.instagram)}
+                      href={submissionInstagramUrl(
+                        submission.payload.instagram
+                      )}
                       target="_blank"
                       rel="noreferrer"
                     />

@@ -25,12 +25,7 @@ import {
 import { formatEventRange } from "@/components/event-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
 const initialState: EventActionState = {}
@@ -81,13 +76,16 @@ export function WorkspaceEventsManager({
               </label>
               <label className="grid gap-2 text-sm font-medium">
                 Hook opcional
-                <Input name="subtitle" placeholder="Una noche de espresso martinis" />
+                <Input
+                  name="subtitle"
+                  placeholder="Una noche de espresso martinis"
+                />
               </label>
             </div>
             <label className="grid gap-2 text-sm font-medium">
               Descripcion
               <textarea
-                className="min-h-32 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="min-h-32 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 name="description"
                 placeholder="Cuenta que incluye, horarios, cupos, precio, invitades y cualquier detalle importante."
                 required
@@ -106,11 +104,19 @@ export function WorkspaceEventsManager({
             <div className="grid gap-4 md:grid-cols-2">
               <label className="grid gap-2 text-sm font-medium">
                 Ubicacion
-                <Input name="address" placeholder="Direccion o sala del evento" required />
+                <Input
+                  name="address"
+                  placeholder="Direccion o sala del evento"
+                  required
+                />
               </label>
               <label className="grid gap-2 text-sm font-medium">
                 Link opcional
-                <Input name="externalUrl" placeholder="https://..." type="url" />
+                <Input
+                  name="externalUrl"
+                  placeholder="https://..."
+                  type="url"
+                />
               </label>
             </div>
             <label className="grid gap-2 text-sm font-medium">
@@ -159,7 +165,9 @@ export function WorkspaceEventsManager({
             </CardContent>
           </Card>
         ) : (
-          events.map((event) => <WorkspaceEventRow event={event} key={event.id} />)
+          events.map((event) => (
+            <WorkspaceEventRow event={event} key={event.id} />
+          ))
         )}
       </div>
     </section>
@@ -194,10 +202,14 @@ function WorkspaceEventRow({ event }: { event: EventViewModel }) {
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
-            <Badge variant={event.status === "published" ? "default" : "secondary"}>
+            <Badge
+              variant={event.status === "published" ? "default" : "secondary"}
+            >
               {event.status === "published" ? "Publicado" : event.status}
             </Badge>
-            {event.isFinished ? <Badge variant="secondary">Finalizado</Badge> : null}
+            {event.isFinished ? (
+              <Badge variant="secondary">Finalizado</Badge>
+            ) : null}
           </div>
           <h3 className="mt-2 truncate font-medium">{event.title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -216,7 +228,12 @@ function WorkspaceEventRow({ event }: { event: EventViewModel }) {
           </Button>
           <form action={action}>
             <input name="eventId" type="hidden" value={event.id} />
-            <Button disabled={isPending} size="sm" type="submit" variant="destructive">
+            <Button
+              disabled={isPending}
+              size="sm"
+              type="submit"
+              variant="destructive"
+            >
               <Trash2Icon data-icon="inline-start" />
               Eliminar
             </Button>
@@ -243,7 +260,10 @@ function EditEventForm({ event }: { event: EventViewModel }) {
   useToastFromState(state)
 
   return (
-    <form action={action} className="mt-4 grid gap-4 rounded-lg border bg-muted/20 p-3">
+    <form
+      action={action}
+      className="mt-4 grid gap-4 rounded-lg border bg-muted/20 p-3"
+    >
       <input name="eventId" type="hidden" value={event.id} />
       <input name="workspaceSlug" type="hidden" value={event.workspaceSlug} />
       <div className="grid gap-4 md:grid-cols-2">
@@ -259,7 +279,7 @@ function EditEventForm({ event }: { event: EventViewModel }) {
       <label className="grid gap-2 text-sm font-medium">
         Descripcion
         <textarea
-          className="min-h-24 rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="min-h-24 rounded-lg border border-input bg-background px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           defaultValue={event.description}
           name="description"
           required
@@ -268,11 +288,21 @@ function EditEventForm({ event }: { event: EventViewModel }) {
       <div className="grid gap-4 md:grid-cols-2">
         <label className="grid gap-2 text-sm font-medium">
           Inicio
-          <Input defaultValue={toDateTimeLocal(event.startsAt)} name="startsAt" required type="datetime-local" />
+          <Input
+            defaultValue={toDateTimeLocal(event.startsAt)}
+            name="startsAt"
+            required
+            type="datetime-local"
+          />
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Termino
-          <Input defaultValue={toDateTimeLocal(event.endsAt)} name="endsAt" required type="datetime-local" />
+          <Input
+            defaultValue={toDateTimeLocal(event.endsAt)}
+            name="endsAt"
+            required
+            type="datetime-local"
+          />
         </label>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -282,12 +312,19 @@ function EditEventForm({ event }: { event: EventViewModel }) {
         </label>
         <label className="grid gap-2 text-sm font-medium">
           Link opcional
-          <Input defaultValue={event.externalUrl ?? ""} name="externalUrl" type="url" />
+          <Input
+            defaultValue={event.externalUrl ?? ""}
+            name="externalUrl"
+            type="url"
+          />
         </label>
       </div>
       <label className="grid gap-2 text-sm font-medium">
         Tags
-        <Input onChange={(item) => setTags(item.currentTarget.value)} value={tags} />
+        <Input
+          onChange={(item) => setTags(item.currentTarget.value)}
+          value={tags}
+        />
       </label>
       {tags
         .split(",")

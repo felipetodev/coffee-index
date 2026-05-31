@@ -51,7 +51,11 @@ export async function addEventCommentAction(
 
     revalidatePath(`/eventos/${eventSlug}`)
 
-    return { success: isWorkspaceReply ? "Respuesta publicada." : "Comentario publicado." }
+    return {
+      success: isWorkspaceReply
+        ? "Respuesta publicada."
+        : "Comentario publicado.",
+    }
   } catch (error) {
     return { error: readableError(error) }
   }

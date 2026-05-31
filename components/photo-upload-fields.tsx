@@ -82,7 +82,9 @@ export function PhotoUploadFields({
             if (files.some((file) => file.size > maxFileSizeBytes)) {
               event.currentTarget.value = ""
               onFilesChange([])
-              toast.error(`Cada imagen debe pesar ${maxFileSizeBytes / (1024 * 1024)} MB o menos.`)
+              toast.error(
+                `Cada imagen debe pesar ${maxFileSizeBytes / (1024 * 1024)} MB o menos.`
+              )
               return
             }
 
@@ -97,25 +99,24 @@ export function PhotoUploadFields({
         />
       </label>
       {!showAltFields && selectedFiles.length === 0 ? null : (
-      <div
-        className={
-          showAltFields
-            ? "grid gap-3 rounded-lg border bg-muted/20 p-3"
-            : "flex flex-wrap gap-3 rounded-lg border bg-muted/20 p-3"
-        }
-      >
-        {showAltFields ? (
-          <div>
-            <p className="text-sm font-medium">Textos alternativos</p>
-            <p className="mt-1 text-sm text-muted-foreground">{helperText}</p>
-          </div>
-        ) : null}
-        {Array.from({
-          length: showAltFields
-            ? Math.max(selectedFiles.length, 1)
-            : selectedFiles.length,
-        }).map(
-          (_, index) => {
+        <div
+          className={
+            showAltFields
+              ? "grid gap-3 rounded-lg border bg-muted/20 p-3"
+              : "flex flex-wrap gap-3 rounded-lg border bg-muted/20 p-3"
+          }
+        >
+          {showAltFields ? (
+            <div>
+              <p className="text-sm font-medium">Textos alternativos</p>
+              <p className="mt-1 text-sm text-muted-foreground">{helperText}</p>
+            </div>
+          ) : null}
+          {Array.from({
+            length: showAltFields
+              ? Math.max(selectedFiles.length, 1)
+              : selectedFiles.length,
+          }).map((_, index) => {
             const selectedFile = selectedFiles[index]
             const file = selectedFile?.file
 
@@ -159,9 +160,8 @@ export function PhotoUploadFields({
                 ) : null}
               </div>
             )
-          }
-        )}
-      </div>
+          })}
+        </div>
       )}
     </>
   )

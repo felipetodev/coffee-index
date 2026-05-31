@@ -77,7 +77,11 @@ function sanitizeMetadataValue(value: unknown): SanitizedMetadataValue {
     return value.length > 300 ? `${value.slice(0, 300)}...` : value
   }
 
-  if (typeof value === "number" || typeof value === "boolean" || value === null) {
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null
+  ) {
     return value
   }
 
@@ -93,10 +97,15 @@ function sanitizeMetadataValue(value: unknown): SanitizedMetadataValue {
 }
 
 function isSensitiveMetadataKey(key: string) {
-  return /(token|secret|password|authorization|cookie|key|email|phone)/i.test(key)
+  return /(token|secret|password|authorization|cookie|key|email|phone)/i.test(
+    key
+  )
 }
 
-export function formatSupabaseSetupError(error: { message: string; code?: string }) {
+export function formatSupabaseSetupError(error: {
+  message: string
+  code?: string
+}) {
   if (process.env.NODE_ENV !== "development") {
     return "No pudimos completar la acción. Inténtalo nuevamente o contáctanos si el problema persiste."
   }
@@ -117,6 +126,6 @@ function isSupabaseSchemaSetupError(message: string) {
     message.includes("schema cache") ||
     message.includes("Could not find the table") ||
     message.includes("Could not find the function") ||
-    message.includes("relation") && message.includes("does not exist")
+    (message.includes("relation") && message.includes("does not exist"))
   )
 }

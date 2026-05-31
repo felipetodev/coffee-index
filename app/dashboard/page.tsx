@@ -41,7 +41,9 @@ export default async function DashboardPage() {
               <CardContent className="grid gap-4">
                 <div className="flex flex-wrap gap-2">
                   <Badge>{workspace.status}</Badge>
-                  <Badge variant="secondary">{workspace.verificationStatus}</Badge>
+                  <Badge variant="secondary">
+                    {workspace.verificationStatus}
+                  </Badge>
                 </div>
                 <Button
                   className="w-fit"

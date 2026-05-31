@@ -34,17 +34,20 @@ export async function POST(req: NextRequest) {
   }
 
   const text = buildTelegramMessage(payload)
-  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      chat_id: chatId,
-      disable_web_page_preview: true,
-      text,
-    }),
-  })
+  const response = await fetch(
+    `https://api.telegram.org/bot${token}/sendMessage`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        chat_id: chatId,
+        disable_web_page_preview: true,
+        text,
+      }),
+    }
+  )
 
   if (!response.ok) {
     return new Response("Telegram delivery failed", { status: 502 })

@@ -12,7 +12,11 @@ const adminLinks = [
   ["Workspaces", "/admin/workspaces"],
 ] as const
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   await requirePlatformAdminOrRedirect("/")
 
   return (
@@ -27,7 +31,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </div>
           <nav className="flex gap-2 overflow-x-auto">
             {adminLinks.map(([label, href]) => (
-              <Button key={href} nativeButton={false} render={<Link href={href} />} variant="outline" size="sm">
+              <Button
+                key={href}
+                nativeButton={false}
+                render={<Link href={href} />}
+                variant="outline"
+                size="sm"
+              >
                 {label}
               </Button>
             ))}

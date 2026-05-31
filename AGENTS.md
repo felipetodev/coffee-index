@@ -203,4 +203,5 @@ http://localhost:3000
 - When adding Supabase tables, add indexes for common filters/joins and partial indexes for status-heavy queries.
 - When adding client UI, avoid importing server-only helpers.
 - Public pages require Supabase env vars to display cafe data; there is no static fallback.
+- Generated code must conform to this repo’s ESLint and Prettier setup. After edits, run `pnpm format` and verify with `pnpm check`.
 - **Supabase migrations must use sequential numbering.** The CLI default (`supabase migration new`) generates a timestamped filename (e.g. `20260529030220_name.sql`). Before committing, rename it to the next sequential number (e.g. `0011_name.sql`) to match the existing convention in `supabase/migrations/`.

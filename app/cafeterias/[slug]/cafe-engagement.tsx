@@ -24,10 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import type {
-  CafeReviewViewModel,
-  ViewerCafeState,
-} from "@/lib/data/reviews"
+import type { CafeReviewViewModel, ViewerCafeState } from "@/lib/data/reviews"
 import { cn } from "@/lib/utils"
 
 const reviewInitialState: ReviewActionState = {}
@@ -40,7 +37,7 @@ export function CafeEngagement({
   cafeId,
   cafeSlug,
   viewerState,
-  isMobile
+  isMobile,
 }: {
   approvedReviews: CafeReviewViewModel[]
   cafeId?: string
@@ -54,11 +51,12 @@ export function CafeEngagement({
 
   return (
     <section className={cn("gap-4", isMobile ? "md:hidden" : "hidden md:grid")}>
-      <Card className="rounded-lg mb-4 md:mb-auto">
+      <Card className="mb-4 rounded-lg md:mb-auto">
         <CardHeader>
           <CardTitle>Comunidad</CardTitle>
           <CardDescription>
-            Comparte tu experiencia para ayudar a otros a descubrir lo mejor de este local.
+            Comparte tu experiencia para ayudar a otros a descubrir lo mejor de
+            este local.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -142,7 +140,8 @@ export function CafeReviewForm({
       <CardHeader>
         <CardTitle>Cuéntanos tu experiencia en {cafeName}</CardTitle>
         <CardDescription>
-          Ayudanos a mejorar la experiencia dejando una reseña honesta de tu visita
+          Ayudanos a mejorar la experiencia dejando una reseña honesta de tu
+          visita
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -156,7 +155,8 @@ export function CafeReviewForm({
               </Badge>
               {viewerState.nextReviewAt && (
                 <span className="text-sm text-muted-foreground">
-                  Puedes editar nuevamente {formatDate(viewerState.nextReviewAt)}.
+                  Puedes editar nuevamente{" "}
+                  {formatDate(viewerState.nextReviewAt)}.
                 </span>
               )}
             </div>
@@ -196,12 +196,12 @@ export function CafeReviewForm({
           </div>
           <label className="grid gap-2 text-sm font-medium">
             Reseña
-            <span className="text-xs font-normal leading-5 text-muted-foreground">
+            <span className="text-xs leading-5 font-normal text-muted-foreground">
               Algunas cosas que podrías considerar en tu review (comida,
               servicio y ambiente)
             </span>
             <textarea
-              className="min-h-32 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-32 rounded-md border border-input bg-background px-3 py-2 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={disabled}
               minLength={minReviewLength}
               name="body"
@@ -322,12 +322,17 @@ function ApprovedReviews({ reviews }: { reviews: CafeReviewViewModel[] }) {
               <div className="flex gap-1 text-amber-500">
                 {[1, 2, 3, 4, 5].map((value) => (
                   <StarIcon
-                    className={cn("size-4", value <= review.rating && "fill-current")}
+                    className={cn(
+                      "size-4",
+                      value <= review.rating && "fill-current"
+                    )}
                     key={value}
                   />
                 ))}
               </div>
-              <p className="text-sm leading-6 text-muted-foreground">{review.body}</p>
+              <p className="text-sm leading-6 text-muted-foreground">
+                {review.body}
+              </p>
               {review.media.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {review.media.map((media, index) => (

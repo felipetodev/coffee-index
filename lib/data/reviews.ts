@@ -239,7 +239,9 @@ export async function getViewerCafeState(
       .maybeSingle(),
   ])
   const profilesByUserId = review
-    ? await getProfilesByUserId([(review as unknown as ReviewRow).author_clerk_user_id])
+    ? await getProfilesByUserId([
+        (review as unknown as ReviewRow).author_clerk_user_id,
+      ])
     : new Map<string, ProfileRow>()
   const ownReview = review
     ? mapReviewRow(review as unknown as ReviewRow, profilesByUserId)
@@ -258,7 +260,9 @@ export async function getViewerCafeState(
   }
 }
 
-export async function getPendingAdminReviews(): Promise<AdminCafeReviewViewModel[]> {
+export async function getPendingAdminReviews(): Promise<
+  AdminCafeReviewViewModel[]
+> {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -357,5 +361,7 @@ function mediaUrl(row: ReviewMediaRow) {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${row.storage_bucket}/${row.storage_path}`
   }
 
-  return row.storage_path.startsWith("/") ? row.storage_path : `/${row.storage_path}`
+  return row.storage_path.startsWith("/")
+    ? row.storage_path
+    : `/${row.storage_path}`
 }

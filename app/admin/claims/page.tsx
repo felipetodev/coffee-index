@@ -22,22 +22,30 @@ export default async function AdminClaimsPage() {
           <Card key={claim.id} className="rounded-lg">
             <CardHeader className="flex-row items-start justify-between gap-3">
               <div>
-                <CardTitle>{claim.workspaceName ?? claim.workspaceId}</CardTitle>
+                <CardTitle>
+                  {claim.workspaceName ?? claim.workspaceId}
+                </CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Usuario Clerk: {claim.requesterClerkUserId}
                 </p>
               </div>
-              <Badge variant={claim.status === "pending" ? "default" : "secondary"}>
+              <Badge
+                variant={claim.status === "pending" ? "default" : "secondary"}
+              >
                 {claim.status}
               </Badge>
             </CardHeader>
             <CardContent className="grid gap-4">
-              <p className="text-sm leading-6 text-muted-foreground">{claim.proof}</p>
+              <p className="text-sm leading-6 text-muted-foreground">
+                {claim.proof}
+              </p>
               {claim.status === "pending" && (
                 <div className="flex gap-2">
                   <form action={approveClaimAction}>
                     <input name="claimId" type="hidden" value={claim.id} />
-                    <Button size="sm" type="submit">Aprobar y verificar</Button>
+                    <Button size="sm" type="submit">
+                      Aprobar y verificar
+                    </Button>
                   </form>
                   <form action={rejectClaimAction}>
                     <input name="claimId" type="hidden" value={claim.id} />

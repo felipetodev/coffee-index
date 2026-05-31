@@ -112,7 +112,9 @@ function mediaUrl(row: CafeMediaRow) {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${row.storage_bucket}/${row.storage_path}`
   }
 
-  return row.storage_path.startsWith("/") ? row.storage_path : `/${row.storage_path}`
+  return row.storage_path.startsWith("/")
+    ? row.storage_path
+    : `/${row.storage_path}`
 }
 
 export { cafeMediaBucket }

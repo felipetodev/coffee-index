@@ -48,7 +48,8 @@ export async function submitCafeReviewAction(
 
     if (!parsed.success) {
       return {
-        error: "Agrega una calificación y una reseña de al menos 80 caracteres.",
+        error:
+          "Agrega una calificación y una reseña de al menos 80 caracteres.",
       }
     }
 
@@ -146,7 +147,9 @@ export async function submitCafeReviewAction(
     revalidatePath(`/cafeterias/${cafe.slug}/review`)
     revalidatePath("/admin/reviews")
 
-    return { success: "Tu reseña fue enviada y quedará visible cuando sea aprobada." }
+    return {
+      success: "Tu reseña fue enviada y quedará visible cuando sea aprobada.",
+    }
   } catch (error) {
     return { error: readableError(error) }
   }
@@ -319,8 +322,7 @@ async function uploadReviewPhoto({
 
   const storagePath = `reviews/${cafeSlug}/${reviewId}/${randomUUID()}.${extension}`
   const { error } = await requireSupabaseAdmin()
-    .storage
-    .from(reviewMediaBucket)
+    .storage.from(reviewMediaBucket)
     .upload(storagePath, Buffer.from(await file.arrayBuffer()), {
       contentType: file.type,
       upsert: false,
@@ -341,8 +343,7 @@ async function removeStorageObjects(paths: string[]) {
   }
 
   const { error } = await requireSupabaseAdmin()
-    .storage
-    .from(reviewMediaBucket)
+    .storage.from(reviewMediaBucket)
     .remove(uniquePaths)
 
   if (error) {
@@ -356,7 +357,9 @@ function validateImageFile(file: File) {
   }
 
   if (file.size > maxPhotoSizeBytes) {
-    throw new Error(`Cada imagen debe pesar ${maxPhotoSizeBytes / (1024 * 1024)} MB o menos.`)
+    throw new Error(
+      `Cada imagen debe pesar ${maxPhotoSizeBytes / (1024 * 1024)} MB o menos.`
+    )
   }
 }
 

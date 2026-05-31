@@ -33,7 +33,7 @@ export function EventCard({ event }: { event: EventViewModel }) {
             src={image.url}
           />
           {event.isFinished ? (
-            <Badge className="absolute left-3 top-3" variant="secondary">
+            <Badge className="absolute top-3 left-3" variant="secondary">
               Finalizado
             </Badge>
           ) : null}
