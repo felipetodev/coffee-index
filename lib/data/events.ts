@@ -527,8 +527,8 @@ export async function viewerCanManageEvent(eventId: string, userId: string) {
 export function isWorkspaceManagerRole(role: string) {
   return new Set([
     "org:admin",
-    "org:cafe_owner",
     "org:cafe_admin",
+    "org:cafe_collaborator",
     "org:cafe_events:create",
     "org:cafe_events:approve",
   ]).has(role)

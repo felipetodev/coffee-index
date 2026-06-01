@@ -41,9 +41,7 @@ const profileSchema = z.object({
   otherSocial: z.string().trim().optional(),
 })
 
-// Clerk Dashboard currently only has Admin and Member. Add org:cafe_admin and
-// org:cafe_owner here once those roles are provisioned in Clerk.
-const profileManagerRoles = new Set(["org:admin"])
+const profileManagerRoles = new Set(["org:admin", "org:cafe_admin"])
 
 export async function updateWorkspaceProfileAction(
   _previousState: WorkspaceProfileActionState,

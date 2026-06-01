@@ -53,9 +53,11 @@ const allowedImageTypes = new Map([
   ["image/png", "png"],
   ["image/webp", "webp"],
 ])
-// Clerk Dashboard currently only has Admin and Member. Add org:cafe_admin and
-// org:cafe_owner here once those roles are provisioned in Clerk.
-const photoManagerRoles = new Set(["org:admin"])
+const photoManagerRoles = new Set([
+  "org:admin",
+  "org:cafe_admin",
+  "org:cafe_collaborator",
+])
 
 export async function uploadWorkspacePhotosAction(
   _previousState: PhotoActionState,

@@ -320,9 +320,7 @@ async function requireWorkspaceEventManager(
     cafeSlug: cafe.slug,
     canPublish:
       platformAdmin ||
-      new Set(["org:admin", "org:cafe_owner", "org:cafe_admin"]).has(
-        getCurrentOrgRole(session)
-      ),
+      new Set(["org:admin", "org:cafe_admin"]).has(getCurrentOrgRole(session)),
   }
 }
 

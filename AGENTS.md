@@ -5,12 +5,10 @@
 The Coffee Index is a directory of coffee shops in Chile.
 Next.js + Clerk + Supabase backend with cafe workspaces, owner claims, submissions, admin review, verified cafe badges and more.
 
-Use the existing UI conventions: App Router, Server Components by default, shadcn-style components in `components/ui`, Tailwind v4, lucide icons, and compact operational UI rather than marketing-heavy pages.
+Use the existing UI conventions: App Router, shadcn-style components in `components/ui`, Tailwind v4, lucide icons, and compact operational UI rather than marketing-heavy pages.
 
 ## Current Architecture
 
-- Public catalog routes read from Supabase through `lib/data/cafes.ts`.
-- The public cafe contract is `CafeViewModel` in `lib/types.ts`.
 - Clerk is used for auth, sessions, organizations, invitations, and workspace roles.
 - Supabase is used for Postgres, Storage, RLS, submissions, claims, events, audit logs, and admin data.
 - Clerk webhooks sync users, organizations, and memberships into Supabase.
@@ -28,6 +26,7 @@ Use the existing UI conventions: App Router, Server Components by default, shadc
 - `lib/data/duplicate-cafes.ts`: duplicate checks for cafe submissions.
 - `lib/data/events.ts`: event data access with public and authenticated patterns.
 - `lib/data/reviews.ts`: review and favorite data access with public and authenticated patterns.
+- `lib/clerk/organizations.ts`: Clerk organization creation/deletion and membership role upserts.
 - `lib/supabase/server.ts`: public, token, authenticated, and admin Supabase clients.
 - `lib/supabase/errors.ts`: Supabase error logging with TODO for observability platform.
 - `lib/auth/platform-admin.ts`: platform admin checks.
@@ -43,24 +42,6 @@ Use the existing UI conventions: App Router, Server Components by default, shadc
 - `supabase/migrations/0011_workspace_events_feed.sql`: event feed, media, tags, comments, notifications, and related RLS.
 - `supabase/migrations/0012_security_hardening.sql`: minimal anon/authenticated grants and fixed `current_clerk_user_id()` search path.
 - `.env.example`: required environment variables.
-
-## Environment
-
-Required for full backend behavior:
-
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
-- `CLERK_WEBHOOK_SIGNING_SECRET`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `RESEND_API_KEY`
-- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`
-- `TELEGRAM_ALERT_SECRET`
-- `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_ERROR_CHAT_ID`
-
-Clerk Organizations must be enabled in membership optional mode.
 
 ## Data Model Summary
 
@@ -95,13 +76,12 @@ Public reads should only expose published cafes/events and approved media. Works
 
 ## Roles and Permissions
 
-Intended Clerk organization roles:
+Provisioned Clerk organization roles:
 
-- `org:cafe_owner`
 - `org:cafe_admin`
 - `org:cafe_collaborator`
 
-Intended custom permissions:
+Provisioned custom permissions:
 
 - `org:cafe_profile:edit`
 - `org:cafe_media:manage`
@@ -109,10 +89,16 @@ Intended custom permissions:
 - `org:cafe_events:create`
 - `org:cafe_events:approve`
 - `org:cafe_members:manage`
-- `org:cafe_workspace:delete`
-- `org:cafe_workspace:transfer`
 
-Platform admins are separate from cafe organization roles and are checked through the `platform_admins` table.
+`org:cafe_admin` has all custom cafe permissions plus Clerk system membership read/manage permissions. `org:cafe_collaborator` currently has media management and event creation permissions only.
+
+Submission and claim approval flows assign the requester as `org:cafe_admin` in Clerk and in `workspace_memberships`. Do not fall back to `org:admin` for cafe owners; `org:admin` is still Clerk's default elevated organization role, but cafe workspaces should use `org:cafe_admin`.
+
+`createOrganization({ createdBy })` may auto-create the creator membership in Clerk before `upsertCafeOrganizationMembership()` runs. Keep the helper as create-then-update behavior: create when the user is not a member, update when Clerk already created the membership.
+
+Platform admins are separate from cafe organization roles and are checked through the `platform_admins` table. Platform admins can access all dashboard workspaces regardless of Clerk org membership or active org slug, and `/dashboard` should list all workspaces for them.
+
+Deleting a workspace from `/admin/submissions` deletes the Clerk organization, deletes the Supabase workspace, cascades `workspace_memberships`, and clears the submission's `workspace_id`/`cafe_id`. The user account remains, but no longer has `org:cafe_admin` for the deleted organization.
 
 ## Security Rules
 
@@ -145,30 +131,6 @@ TODO security/performance follow-ups:
 - Replace admin-side public author profile lookups with a deliberately minimal public profile view/table, or denormalized author display fields on reviews/comments.
 - Add a catalog index for published cafe sorting, such as `cafes(name) where status = 'published'` or `(status, name)`, if the public catalog grows.
 
-## Current Feature State
-
-Implemented:
-
-- Clerk provider and auth routes.
-- Supabase clients and env helpers.
-- Public data access from Supabase.
-- Verified badge support.
-- “Añade tu local” authenticated submission flow.
-- Claim request flow.
-- Initial admin review screens for submissions and claims.
-- Initial dashboard/workspace route structure.
-- Clerk webhook sync endpoint.
-- Supabase schema, RLS, indexes, and seed script.
-
-Still intentionally thin:
-
-- Workspace edit forms for profile, hours, photos, events, and team.
-- Event moderation UI.
-- Advanced workspace/admin filtering.
-- Real image upload flow to Supabase Storage from submissions.
-- Clerk role/permission provisioning automation.
-- Clerk Third-Party Auth integration with Supabase (currently `createAuthenticatedSupabaseClient()` is unusable until configured in both Clerk and Supabase dashboards).
-
 ## Verification Commands
 
 Run these before handing off changes:
@@ -182,17 +144,10 @@ pnpm build
 Notes:
 
 - `pnpm build` may need network access because `next/font/google` fetches Geist fonts.
-- `pnpm lint` currently reports warnings inside `.agents/skills`, not from app implementation.
 - Dev server:
 
 ```bash
 pnpm dev
-```
-
-Expected local URL:
-
-```text
-http://localhost:3000
 ```
 
 ## Workflow Notes
