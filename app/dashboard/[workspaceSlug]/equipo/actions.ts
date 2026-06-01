@@ -38,7 +38,9 @@ export async function inviteWorkspaceCollaboratorAction(formData: FormData) {
 
   await clerk.organizations.createOrganizationInvitation({
     organizationId: context.clerkOrgId,
-    inviterUserId: context.actorUserId,
+    ...(context.clerkActorUserId
+      ? { inviterUserId: context.clerkActorUserId }
+      : {}),
     emailAddress: parsed.data.emailAddress,
     role: "org:cafe_collaborator",
     redirectUrl: absoluteUrl(`/dashboard/${context.workspaceSlug}`),
@@ -95,7 +97,9 @@ export async function cancelWorkspaceInvitationAction(formData: FormData) {
   await clerk.organizations.revokeOrganizationInvitation({
     organizationId: context.clerkOrgId,
     invitationId: parsed.data.invitationId,
-    requestingUserId: context.actorUserId,
+    ...(context.clerkActorUserId
+      ? { requestingUserId: context.clerkActorUserId }
+      : {}),
   })
 
   revalidatePath(`/dashboard/${context.workspaceSlug}/equipo`)
@@ -109,12 +113,11 @@ async function requireCafeAdmin(workspaceSlug: string) {
   }
 
   const platformAdmin = await isPlatformAdmin(session.userId)
+  const cafeAdminInActiveOrg =
+    session.orgSlug === workspaceSlug &&
+    getCurrentOrgRole(session) === "org:cafe_admin"
 
-  if (
-    !platformAdmin &&
-    (session.orgSlug !== workspaceSlug ||
-      getCurrentOrgRole(session) !== "org:cafe_admin")
-  ) {
+  if (!platformAdmin && !cafeAdminInActiveOrg) {
     throw new Error(
       "Solo el cafe admin o un admin de plataforma puede administrar este equipo."
     )
@@ -137,7 +140,7 @@ async function requireCafeAdmin(workspaceSlug: string) {
   }
 
   return {
-    actorUserId: session.userId,
+    clerkActorUserId: cafeAdminInActiveOrg ? session.userId : undefined,
     workspaceId: workspace.id,
     clerkOrgId: workspace.clerk_org_id,
     workspaceSlug: workspace.slug,
