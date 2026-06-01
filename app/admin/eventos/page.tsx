@@ -1,12 +1,16 @@
 import Link from "next/link"
 import {
   CalendarClockIcon,
+  CheckCircle2Icon,
   ExternalLinkIcon,
   MapPinIcon,
   Trash2Icon,
 } from "lucide-react"
 
-import { deleteAdminEventAction } from "@/app/admin/actions"
+import {
+  approveAdminEventAction,
+  deleteAdminEventAction,
+} from "@/app/admin/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -90,13 +94,24 @@ export default async function AdminEventsPage() {
                     </Badge>
                   ))}
                 </div>
-                <form action={deleteAdminEventAction}>
-                  <input name="eventId" type="hidden" value={event.id} />
-                  <Button size="sm" type="submit" variant="destructive">
-                    <Trash2Icon data-icon="inline-start" />
-                    Eliminar
-                  </Button>
-                </form>
+                <div className="flex flex-wrap gap-2">
+                  {event.status === "pending_review" ? (
+                    <form action={approveAdminEventAction}>
+                      <input name="eventId" type="hidden" value={event.id} />
+                      <Button size="sm" type="submit">
+                        <CheckCircle2Icon data-icon="inline-start" />
+                        Aprobar
+                      </Button>
+                    </form>
+                  ) : null}
+                  <form action={deleteAdminEventAction}>
+                    <input name="eventId" type="hidden" value={event.id} />
+                    <Button size="sm" type="submit" variant="destructive">
+                      <Trash2Icon data-icon="inline-start" />
+                      Eliminar
+                    </Button>
+                  </form>
+                </div>
               </div>
             </CardContent>
           </Card>

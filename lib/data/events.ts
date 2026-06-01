@@ -4,9 +4,10 @@ import { auth } from "@clerk/nextjs/server"
 
 import { isPlatformAdmin } from "@/lib/auth/platform-admin"
 import {
-  canManageWorkspaceEventRole,
-  canReplyAsWorkspaceRole,
-} from "@/lib/auth/workspace-roles"
+  hasWorkspacePermission,
+  workspacePermissions,
+  type WorkspacePermission,
+} from "@/lib/auth/workspace-policy"
 import { logSupabaseError } from "@/lib/supabase/errors"
 import {
   createPublicSupabaseClient,
@@ -499,20 +500,28 @@ export async function getActiveEventNotifications(
 }
 
 export async function viewerCanManageEvent(eventId: string, userId: string) {
-  return viewerHasEventRoleAccess(eventId, userId, canManageWorkspaceEventRole)
+  return viewerHasEventPermission(
+    eventId,
+    userId,
+    workspacePermissions.commentsModerate
+  )
 }
 
 export async function viewerCanReplyAsWorkspace(
   eventId: string,
   userId: string
 ) {
-  return viewerHasEventRoleAccess(eventId, userId, canReplyAsWorkspaceRole)
+  return viewerHasEventPermission(
+    eventId,
+    userId,
+    workspacePermissions.commentsReplyAsLocal
+  )
 }
 
-async function viewerHasEventRoleAccess(
+async function viewerHasEventPermission(
   eventId: string,
   userId: string,
-  canAccessRole: (role: string) => boolean
+  permission: WorkspacePermission
 ) {
   const platformAdmin = await isPlatformAdmin(userId)
 
@@ -520,7 +529,6 @@ async function viewerHasEventRoleAccess(
     return true
   }
 
-  const session = await auth()
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -537,10 +545,9 @@ async function viewerHasEventRoleAccess(
   } | null
   const workspace = firstRelation(event?.workspaces)
 
-  return (
-    workspace?.slug === session.orgSlug &&
-    canAccessRole(getCurrentOrgRole(session))
-  )
+  return workspace?.slug
+    ? hasWorkspacePermission(workspace.slug, permission)
+    : false
 }
 
 async function getFavoriteCafeIds(userId: string) {
@@ -740,24 +747,6 @@ function mapCommentRow(
 
 function firstRelation<T>(value: T | T[] | null | undefined) {
   return Array.isArray(value) ? value[0] : value
-}
-
-function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as
-    | Record<string, unknown>
-    | null
-    | undefined
-  const claimRole = claims?.org_role
-
-  if (typeof claimRole === "string") {
-    return claimRole
-  }
-
-  const sessionWithRole = session as typeof session & { orgRole?: unknown }
-
-  return typeof sessionWithRole.orgRole === "string"
-    ? sessionWithRole.orgRole
-    : ""
 }
 
 const eventSelect = `

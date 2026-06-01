@@ -4,7 +4,10 @@ import { ExternalLinkIcon } from "lucide-react"
 import { redirect } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
-import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import {
+  hasWorkspacePermission,
+  workspacePermissions,
+} from "@/lib/auth/workspace-policy"
 
 const workspaceLinks = [
   ["Perfil", "perfil"],
@@ -21,10 +24,13 @@ export default async function WorkspaceLayout({
   params: Promise<{ workspaceSlug: string }>
 }) {
   const { workspaceSlug } = await params
-  const { orgSlug, userId } = await auth()
-  const platformAdmin = await isPlatformAdmin(userId)
+  const { userId } = await auth()
+  const canViewWorkspace = await hasWorkspacePermission(
+    workspaceSlug,
+    workspacePermissions.workspaceView
+  )
 
-  if (!platformAdmin && orgSlug !== workspaceSlug) {
+  if (!userId || !canViewWorkspace) {
     redirect("/dashboard")
   }
 

@@ -1,10 +1,13 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { auth, clerkClient } from "@clerk/nextjs/server"
+import { clerkClient } from "@clerk/nextjs/server"
 import { z } from "zod"
 
-import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import {
+  requireWorkspacePermission,
+  workspacePermissions,
+} from "@/lib/auth/workspace-policy"
 import { absoluteUrl } from "@/lib/seo"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
@@ -38,9 +41,6 @@ export async function inviteWorkspaceCollaboratorAction(formData: FormData) {
 
   await clerk.organizations.createOrganizationInvitation({
     organizationId: context.clerkOrgId,
-    ...(context.clerkActorUserId
-      ? { inviterUserId: context.clerkActorUserId }
-      : {}),
     emailAddress: parsed.data.emailAddress,
     role: "org:cafe_collaborator",
     redirectUrl: absoluteUrl(`/dashboard/${context.workspaceSlug}`),
@@ -97,31 +97,18 @@ export async function cancelWorkspaceInvitationAction(formData: FormData) {
   await clerk.organizations.revokeOrganizationInvitation({
     organizationId: context.clerkOrgId,
     invitationId: parsed.data.invitationId,
-    ...(context.clerkActorUserId
-      ? { requestingUserId: context.clerkActorUserId }
-      : {}),
   })
 
   revalidatePath(`/dashboard/${context.workspaceSlug}/equipo`)
 }
 
 async function requireCafeAdmin(workspaceSlug: string) {
-  const session = await auth()
-
-  if (!session.userId) {
-    throw new Error("Debes iniciar sesión para continuar.")
-  }
-
-  const platformAdmin = await isPlatformAdmin(session.userId)
-  const cafeAdminInActiveOrg =
-    session.orgSlug === workspaceSlug &&
-    getCurrentOrgRole(session) === "org:cafe_admin"
-
-  if (!platformAdmin && !cafeAdminInActiveOrg) {
-    throw new Error(
-      "Solo el cafe admin o un admin de plataforma puede administrar este equipo."
-    )
-  }
+  await requireWorkspacePermission({
+    workspaceSlug,
+    permission: workspacePermissions.membersManage,
+    unauthorizedMessage:
+      "Solo usuarios con permisos de equipo o un admin de plataforma pueden administrar este equipo.",
+  })
 
   const supabase = createSupabaseAdminClient()
 
@@ -140,13 +127,8 @@ async function requireCafeAdmin(workspaceSlug: string) {
   }
 
   return {
-    clerkActorUserId: cafeAdminInActiveOrg ? session.userId : undefined,
     workspaceId: workspace.id,
     clerkOrgId: workspace.clerk_org_id,
     workspaceSlug: workspace.slug,
   }
-}
-
-function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  return typeof session.orgRole === "string" ? session.orgRole : ""
 }
