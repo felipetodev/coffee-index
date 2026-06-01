@@ -22,13 +22,14 @@ export default async function WorkspaceEventsPage({
   }
 
   const session = await auth()
-  const canDeleteEvents =
+  const canPublishEvents =
     Boolean(session.userId && (await isPlatformAdmin(session.userId))) ||
     canManageWorkspaceEventRole(getCurrentOrgRole(session))
 
   return (
     <WorkspaceEventsManager
-      canDeleteEvents={canDeleteEvents}
+      canDeleteEvents={canPublishEvents}
+      canPublishEvents={canPublishEvents}
       cafeName={data.cafe.name}
       events={data.events}
       workspaceSlug={data.workspace.slug}

@@ -288,6 +288,55 @@ export async function deleteWorkspaceEventAction(
   }
 }
 
+export async function approveWorkspaceEventAction(
+  _previousState: EventActionState,
+  formData: FormData
+): Promise<EventActionState> {
+  try {
+    const eventId = requireFormValue(formData, "eventId")
+    const context = await requireEventManagerByEventId(eventId)
+    const supabase = requireSupabaseAdmin()
+    const { data: current, error: currentError } = await supabase
+      .from("events")
+      .select("slug, status, ends_at")
+      .eq("id", eventId)
+      .maybeSingle()
+
+    if (currentError || !current) {
+      throw new Error("Evento no encontrado.")
+    }
+
+    if (current.status === "published") {
+      return { success: "El evento ya estaba publicado." }
+    }
+
+    const { error } = await supabase
+      .from("events")
+      .update({
+        status: "published",
+        published_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", eventId)
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    await createNotificationsForFavoriteUsers({
+      cafeId: context.cafeId,
+      eventId,
+      expiresAt: current.ends_at,
+    })
+
+    revalidateEventPaths(context, current.slug)
+
+    return { success: "Evento publicado." }
+  } catch (error) {
+    return { error: readableError(error) }
+  }
+}
+
 async function requireWorkspaceEventManager(
   workspaceSlug: string
 ): Promise<WorkspaceEventContext> {
