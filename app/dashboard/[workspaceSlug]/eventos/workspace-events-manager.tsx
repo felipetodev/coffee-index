@@ -33,10 +33,12 @@ const maxImages = 3
 const maxImageSizeBytes = 5 * 1024 * 1024
 
 export function WorkspaceEventsManager({
+  canDeleteEvents,
   cafeName,
   workspaceSlug,
   events,
 }: {
+  canDeleteEvents: boolean
   cafeName: string
   workspaceSlug: string
   events: EventViewModel[]
@@ -166,7 +168,11 @@ export function WorkspaceEventsManager({
           </Card>
         ) : (
           events.map((event) => (
-            <WorkspaceEventRow event={event} key={event.id} />
+            <WorkspaceEventRow
+              canDeleteEvents={canDeleteEvents}
+              event={event}
+              key={event.id}
+            />
           ))
         )}
       </div>
@@ -174,7 +180,13 @@ export function WorkspaceEventsManager({
   )
 }
 
-function WorkspaceEventRow({ event }: { event: EventViewModel }) {
+function WorkspaceEventRow({
+  canDeleteEvents,
+  event,
+}: {
+  canDeleteEvents: boolean
+  event: EventViewModel
+}) {
   const [state, action, isPending] = useActionState(
     deleteWorkspaceEventAction,
     initialState
@@ -226,18 +238,20 @@ function WorkspaceEventRow({ event }: { event: EventViewModel }) {
             Ver
             <ExternalLinkIcon data-icon="inline-end" />
           </Button>
-          <form action={action}>
-            <input name="eventId" type="hidden" value={event.id} />
-            <Button
-              disabled={isPending}
-              size="sm"
-              type="submit"
-              variant="destructive"
-            >
-              <Trash2Icon data-icon="inline-start" />
-              Eliminar
-            </Button>
-          </form>
+          {canDeleteEvents ? (
+            <form action={action}>
+              <input name="eventId" type="hidden" value={event.id} />
+              <Button
+                disabled={isPending}
+                size="sm"
+                type="submit"
+                variant="destructive"
+              >
+                <Trash2Icon data-icon="inline-start" />
+                Eliminar
+              </Button>
+            </form>
+          ) : null}
         </div>
         <details className="md:col-span-3">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">

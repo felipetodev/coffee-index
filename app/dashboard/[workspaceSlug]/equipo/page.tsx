@@ -55,9 +55,9 @@ export default async function WorkspaceTeamPage({
 
       <Card className="rounded-lg">
         <CardHeader>
-          <CardTitle>Invitar colaborador</CardTitle>
+          <CardTitle>Invitar miembros</CardTitle>
           <CardDescription>
-            Las invitaciones se envían con el rol org:cafe_collaborator.
+            Las invitaciones se envían con el rol de colaborador
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -89,8 +89,8 @@ export default async function WorkspaceTeamPage({
           </form>
           {!data.canManageTeam && (
             <p className="mt-3 text-sm text-muted-foreground">
-              Solo el cafe admin del workspace o un admin de plataforma puede
-              enviar invitaciones y remover miembros.
+              Solo el cafe admin de {data.workspace.name} puede enviar
+              invitaciones y remover miembros
             </p>
           )}
         </CardContent>
@@ -118,27 +118,33 @@ export default async function WorkspaceTeamPage({
                     </CardDescription>
                   </div>
                 </div>
-                <CardAction className="flex items-center gap-2">
+                <CardAction className="my-auto flex items-center gap-2">
                   <Badge variant={member.roleBadgeVariant}>
                     {member.roleLabel}
                   </Badge>
-                  <form action={removeWorkspaceMemberAction}>
-                    <input
-                      name="workspaceSlug"
-                      type="hidden"
-                      value={data.workspace.slug}
-                    />
-                    <input name="userId" type="hidden" value={member.userId} />
-                    <Button
-                      aria-label={`Eliminar a ${member.name}`}
-                      disabled={!data.canManageTeam}
-                      size="icon-sm"
-                      type="submit"
-                      variant="ghost"
-                    >
-                      <Trash2Icon className="size-3.5" />
-                    </Button>
-                  </form>
+                  {data.canManageTeam ? (
+                    <form action={removeWorkspaceMemberAction}>
+                      <input
+                        name="workspaceSlug"
+                        type="hidden"
+                        value={data.workspace.slug}
+                      />
+                      <input
+                        name="userId"
+                        type="hidden"
+                        value={member.userId}
+                      />
+                      <Button
+                        aria-label={`Eliminar a ${member.name}`}
+                        disabled={!data.canManageTeam}
+                        size="icon-sm"
+                        type="submit"
+                        variant="ghost"
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </Button>
+                    </form>
+                  ) : null}
                 </CardAction>
               </CardHeader>
             </Card>

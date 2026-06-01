@@ -21,14 +21,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 const initialState: EventCommentActionState = {}
 
 export function EventComments({
-  canManage,
+  canModerateComments,
+  canReplyAsWorkspace,
   comments,
   eventId,
   eventSlug,
   cafeName,
   isSignedIn,
 }: {
-  canManage: boolean
+  canModerateComments: boolean
+  canReplyAsWorkspace: boolean
   comments: EventCommentViewModel[]
   eventId: string
   eventSlug: string
@@ -80,7 +82,8 @@ export function EventComments({
           ) : (
             comments.map((comment) => (
               <CommentThread
-                canManage={canManage}
+                canModerateComments={canModerateComments}
+                canReplyAsWorkspace={canReplyAsWorkspace}
                 cafeName={cafeName}
                 comment={comment}
                 eventId={eventId}
@@ -96,13 +99,15 @@ export function EventComments({
 }
 
 function CommentThread({
-  canManage,
+  canModerateComments,
+  canReplyAsWorkspace,
   cafeName,
   comment,
   eventId,
   eventSlug,
 }: {
-  canManage: boolean
+  canModerateComments: boolean
+  canReplyAsWorkspace: boolean
   cafeName: string
   comment: EventCommentViewModel
   eventId: string
@@ -111,7 +116,7 @@ function CommentThread({
   return (
     <div className="grid gap-3 rounded-lg border p-3">
       <CommentBubble
-        canManage={canManage}
+        canModerateComments={canModerateComments}
         cafeName={cafeName}
         comment={comment}
         eventId={eventId}
@@ -121,7 +126,7 @@ function CommentThread({
         <div className="ml-5 grid gap-3 border-l pl-3">
           {comment.replies.map((reply) => (
             <CommentBubble
-              canManage={canManage}
+              canModerateComments={canModerateComments}
               cafeName={cafeName}
               comment={reply}
               eventId={eventId}
@@ -131,7 +136,7 @@ function CommentThread({
           ))}
         </div>
       ) : null}
-      {canManage ? (
+      {canReplyAsWorkspace ? (
         <ReplyForm
           eventId={eventId}
           eventSlug={eventSlug}
@@ -143,13 +148,13 @@ function CommentThread({
 }
 
 function CommentBubble({
-  canManage,
+  canModerateComments,
   cafeName,
   comment,
   eventId,
   eventSlug,
 }: {
-  canManage: boolean
+  canModerateComments: boolean
   cafeName: string
   comment: EventCommentViewModel
   eventId: string
@@ -176,7 +181,7 @@ function CommentBubble({
             {formatRelative(comment.createdAt)}
           </span>
         </div>
-        {canManage ? (
+        {canModerateComments ? (
           <form action={action}>
             <input name="eventId" type="hidden" value={eventId} />
             <input name="eventSlug" type="hidden" value={eventSlug} />

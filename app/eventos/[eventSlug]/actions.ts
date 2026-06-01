@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache"
 
 import { requireCurrentUserId } from "@/lib/auth/platform-admin"
-import { viewerCanManageEvent } from "@/lib/data/events"
+import {
+  viewerCanManageEvent,
+  viewerCanReplyAsWorkspace,
+} from "@/lib/data/events"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 export type EventCommentActionState = {
@@ -28,9 +31,12 @@ export async function addEventCommentAction(
     }
 
     if (isWorkspaceReply) {
-      const canManage = await viewerCanManageEvent(eventId, userId)
+      const canReplyAsWorkspace = await viewerCanReplyAsWorkspace(
+        eventId,
+        userId
+      )
 
-      if (!canManage) {
+      if (!canReplyAsWorkspace) {
         return { error: "No tienes permisos para responder como local." }
       }
     }

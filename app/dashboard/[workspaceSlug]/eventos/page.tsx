@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation"
+import { auth } from "@clerk/nextjs/server"
 
 import { WorkspaceEventsManager } from "@/app/dashboard/[workspaceSlug]/eventos/workspace-events-manager"
+import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import { canManageWorkspaceEventRole } from "@/lib/auth/workspace-roles"
 import { getWorkspaceEventsData } from "@/lib/data/events"
 
 export const dynamic = "force-dynamic"
@@ -18,11 +21,21 @@ export default async function WorkspaceEventsPage({
     notFound()
   }
 
+  const session = await auth()
+  const canDeleteEvents =
+    Boolean(session.userId && (await isPlatformAdmin(session.userId))) ||
+    canManageWorkspaceEventRole(getCurrentOrgRole(session))
+
   return (
     <WorkspaceEventsManager
+      canDeleteEvents={canDeleteEvents}
       cafeName={data.cafe.name}
       events={data.events}
       workspaceSlug={data.workspace.slug}
     />
   )
+}
+
+function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
+  return typeof session.orgRole === "string" ? session.orgRole : ""
 }

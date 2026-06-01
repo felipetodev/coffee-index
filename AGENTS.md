@@ -90,7 +90,11 @@ Provisioned custom permissions:
 - `org:cafe_events:approve`
 - `org:cafe_members:manage`
 
-`org:cafe_admin` has all custom cafe permissions plus Clerk system membership read/manage permissions. `org:cafe_collaborator` currently has media management and event creation permissions only.
+`org:cafe_admin` has all custom cafe permissions plus Clerk system membership read/manage permissions.
+
+`org:cafe_collaborator` is an operational cafe role. In the app it can manage cafe media, create events, edit existing events, and reply to event comments as the cafe/local. It must not publish events directly, delete events, hide/moderate public comments, edit the cafe profile, or manage team members unless the authorization helpers are deliberately changed.
+
+Workspace role checks are centralized in `lib/auth/workspace-roles.ts`. Keep create/edit/reply permissions separate from publish/delete/moderation permissions so a collaborator does not accidentally become a full event manager.
 
 Submission and claim approval flows assign the requester as `org:cafe_admin` in Clerk and in `workspace_memberships`. Do not fall back to `org:admin` for cafe owners; `org:admin` is still Clerk's default elevated organization role, but cafe workspaces should use `org:cafe_admin`.
 

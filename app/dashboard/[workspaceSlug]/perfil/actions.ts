@@ -8,6 +8,7 @@ import {
   isPlatformAdmin,
   requireCurrentUserId,
 } from "@/lib/auth/platform-admin"
+import { canManageWorkspaceProfileRole } from "@/lib/auth/workspace-roles"
 import { slugify } from "@/lib/slug"
 import {
   normalizeSocialHandle,
@@ -40,8 +41,6 @@ const profileSchema = z.object({
   x: z.string().trim().optional(),
   otherSocial: z.string().trim().optional(),
 })
-
-const profileManagerRoles = new Set(["org:admin", "org:cafe_admin"])
 
 export async function updateWorkspaceProfileAction(
   _previousState: WorkspaceProfileActionState,
@@ -143,7 +142,7 @@ async function requireWorkspaceProfileManager(
 
     if (
       session.orgSlug !== workspaceSlug ||
-      !profileManagerRoles.has(orgRole)
+      !canManageWorkspaceProfileRole(orgRole)
     ) {
       throw new Error("No tienes permisos para editar este perfil.")
     }

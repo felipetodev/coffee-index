@@ -9,7 +9,13 @@ import {
   isPlatformAdmin,
   requireCurrentUserId,
 } from "@/lib/auth/platform-admin"
-import { eventMediaBucket, isWorkspaceManagerRole } from "@/lib/data/events"
+import {
+  canCreateWorkspaceEventRole,
+  canEditWorkspaceEventRole,
+  canManageWorkspaceEventRole,
+  canPublishWorkspaceEventRole,
+} from "@/lib/auth/workspace-roles"
+import { eventMediaBucket } from "@/lib/data/events"
 import { slugify } from "@/lib/slug"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
@@ -79,7 +85,7 @@ export async function createWorkspaceEventAction(
       return { error: "La fecha de termino debe ser posterior al inicio." }
     }
 
-    const context = await requireWorkspaceEventManager(values.workspaceSlug)
+    const context = await requireWorkspaceEventCreator(values.workspaceSlug)
     const supabase = requireSupabaseAdmin()
     const files = formData
       .getAll("photos")
@@ -210,7 +216,7 @@ export async function updateWorkspaceEventAction(
       return { error: "La fecha de termino debe ser posterior al inicio." }
     }
 
-    const context = await requireEventManagerByEventId(eventId)
+    const context = await requireEventEditorByEventId(eventId)
     const tags = uniqueList(formData.getAll("tags"))
     const { data: current } = await requireSupabaseAdmin()
       .from("events")
@@ -285,6 +291,38 @@ export async function deleteWorkspaceEventAction(
 async function requireWorkspaceEventManager(
   workspaceSlug: string
 ): Promise<WorkspaceEventContext> {
+  return requireWorkspaceEventAccess(
+    workspaceSlug,
+    canManageWorkspaceEventRole,
+    "No tienes permisos para administrar eventos."
+  )
+}
+
+async function requireWorkspaceEventEditor(
+  workspaceSlug: string
+): Promise<WorkspaceEventContext> {
+  return requireWorkspaceEventAccess(
+    workspaceSlug,
+    canEditWorkspaceEventRole,
+    "No tienes permisos para editar eventos."
+  )
+}
+
+async function requireWorkspaceEventCreator(
+  workspaceSlug: string
+): Promise<WorkspaceEventContext> {
+  return requireWorkspaceEventAccess(
+    workspaceSlug,
+    canCreateWorkspaceEventRole,
+    "No tienes permisos para crear eventos."
+  )
+}
+
+async function requireWorkspaceEventAccess(
+  workspaceSlug: string,
+  canAccessRole: (role: string) => boolean,
+  unauthorizedMessage: string
+): Promise<WorkspaceEventContext> {
   const userId = await requireCurrentUserId()
   const session = await auth()
   const platformAdmin = await isPlatformAdmin(userId)
@@ -308,8 +346,8 @@ async function requireWorkspaceEventManager(
   if (!platformAdmin) {
     const orgRole = getCurrentOrgRole(session)
 
-    if (session.orgSlug !== workspaceSlug || !isWorkspaceManagerRole(orgRole)) {
-      throw new Error("No tienes permisos para administrar eventos.")
+    if (session.orgSlug !== workspaceSlug || !canAccessRole(orgRole)) {
+      throw new Error(unauthorizedMessage)
     }
   }
 
@@ -320,12 +358,25 @@ async function requireWorkspaceEventManager(
     cafeSlug: cafe.slug,
     canPublish:
       platformAdmin ||
-      new Set(["org:admin", "org:cafe_admin"]).has(getCurrentOrgRole(session)),
+      canPublishWorkspaceEventRole(getCurrentOrgRole(session)),
   }
 }
 
 async function requireEventManagerByEventId(
   eventId: string
+): Promise<WorkspaceEventContext> {
+  return requireEventAccessByEventId(eventId, requireWorkspaceEventManager)
+}
+
+async function requireEventEditorByEventId(
+  eventId: string
+): Promise<WorkspaceEventContext> {
+  return requireEventAccessByEventId(eventId, requireWorkspaceEventEditor)
+}
+
+async function requireEventAccessByEventId(
+  eventId: string,
+  requireAccess: (workspaceSlug: string) => Promise<WorkspaceEventContext>
 ): Promise<WorkspaceEventContext> {
   const supabase = requireSupabaseAdmin()
   const { data, error } = await supabase
@@ -344,7 +395,7 @@ async function requireEventManagerByEventId(
     throw new Error("No pudimos validar el workspace del evento.")
   }
 
-  return requireWorkspaceEventManager(workspace.slug)
+  return requireAccess(workspace.slug)
 }
 
 async function uniqueEventSlug(title: string, eventId: string) {
