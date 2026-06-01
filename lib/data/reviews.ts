@@ -3,7 +3,11 @@ import "server-only"
 import { auth } from "@clerk/nextjs/server"
 
 import { isPlatformAdmin } from "@/lib/auth/platform-admin"
-import { createPublicSupabaseClient, createSupabaseAdminClient } from "@/lib/supabase/server"
+import { logSupabaseError } from "@/lib/supabase/errors"
+import {
+  createPublicSupabaseClient,
+  createSupabaseAdminClient,
+} from "@/lib/supabase/server"
 
 export type ReviewStatus = "pending" | "approved" | "rejected"
 
@@ -86,7 +90,7 @@ const reviewCooldownMs = 2 * 60 * 60 * 1000 // 2h
 export async function getApprovedCafeReviews(
   cafeId: string
 ): Promise<CafeReviewViewModel[]> {
-  const supabase = createSupabaseAdminClient() ?? createPublicSupabaseClient()
+  const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
     return []
@@ -102,6 +106,8 @@ export async function getApprovedCafeReviews(
     .order("created_at", { ascending: false })
 
   if (error || !data) {
+    logSupabaseError("getApprovedCafeReviews", error, { cafeId })
+
     return []
   }
 
@@ -141,6 +147,8 @@ export async function getVisibleCafeReviews(
   const { data, error } = await query
 
   if (error || !data) {
+    logSupabaseError("getVisibleCafeReviews", error, { cafeId, userId })
+
     return []
   }
 
@@ -177,6 +185,8 @@ export async function getViewerFavoriteCafeIds(
     .eq("clerk_user_id", userId)
 
   if (error || !data) {
+    logSupabaseError("getViewerFavoriteCafeIds", error, { userId })
+
     return []
   }
 
@@ -229,7 +239,9 @@ export async function getViewerCafeState(
       .maybeSingle(),
   ])
   const profilesByUserId = review
-    ? await getProfilesByUserId([(review as unknown as ReviewRow).author_clerk_user_id])
+    ? await getProfilesByUserId([
+        (review as unknown as ReviewRow).author_clerk_user_id,
+      ])
     : new Map<string, ProfileRow>()
   const ownReview = review
     ? mapReviewRow(review as unknown as ReviewRow, profilesByUserId)
@@ -248,7 +260,9 @@ export async function getViewerCafeState(
   }
 }
 
-export async function getPendingAdminReviews(): Promise<AdminCafeReviewViewModel[]> {
+export async function getPendingAdminReviews(): Promise<
+  AdminCafeReviewViewModel[]
+> {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -264,6 +278,8 @@ export async function getPendingAdminReviews(): Promise<AdminCafeReviewViewModel
     .order("created_at", { ascending: false })
 
   if (error || !data) {
+    logSupabaseError("getPendingAdminReviews", error)
+
     return []
   }
 
@@ -291,10 +307,14 @@ async function getProfilesByUserId(userIds: string[]) {
     return new Map<string, ProfileRow>()
   }
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("clerk_user_id, name, image_url")
     .in("clerk_user_id", uniqueUserIds)
+
+  if (error) {
+    logSupabaseError("getProfilesByUserId", error, { userIds: uniqueUserIds })
+  }
 
   return new Map(
     ((data ?? []) as ProfileRow[]).map((profile) => [
@@ -341,5 +361,7 @@ function mediaUrl(row: ReviewMediaRow) {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${row.storage_bucket}/${row.storage_path}`
   }
 
-  return row.storage_path.startsWith("/") ? row.storage_path : `/${row.storage_path}`
+  return row.storage_path.startsWith("/")
+    ? row.storage_path
+    : `/${row.storage_path}`
 }

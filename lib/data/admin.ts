@@ -1,5 +1,7 @@
 import "server-only"
 
+import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import { logSupabaseError } from "@/lib/supabase/errors"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 import type {
   CafeSubmissionViewModel,
@@ -7,7 +9,9 @@ import type {
   WorkspaceViewModel,
 } from "@/lib/types"
 
-export async function getAdminSubmissions(): Promise<CafeSubmissionViewModel[]> {
+export async function getAdminSubmissions(): Promise<
+  CafeSubmissionViewModel[]
+> {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -22,6 +26,7 @@ export async function getAdminSubmissions(): Promise<CafeSubmissionViewModel[]> 
     .order("created_at", { ascending: false })
 
   if (error || !data) {
+    logSupabaseError("getAdminSubmissions", error)
     handleAdminDataError("Could not load cafe submissions", error)
   }
 
@@ -37,7 +42,9 @@ export async function getAdminSubmissions(): Promise<CafeSubmissionViewModel[]> 
   }))
 }
 
-export async function getAdminClaimRequests(): Promise<ClaimRequestViewModel[]> {
+export async function getAdminClaimRequests(): Promise<
+  ClaimRequestViewModel[]
+> {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -52,6 +59,7 @@ export async function getAdminClaimRequests(): Promise<ClaimRequestViewModel[]> 
     .order("created_at", { ascending: false })
 
   if (error || !data) {
+    logSupabaseError("getAdminClaimRequests", error)
     handleAdminDataError("Could not load claim requests", error)
   }
 
@@ -69,6 +77,10 @@ export async function getAdminClaimRequests(): Promise<ClaimRequestViewModel[]> 
 export async function getUserWorkspaces(
   clerkUserId: string
 ): Promise<WorkspaceViewModel[]> {
+  if (await isPlatformAdmin(clerkUserId)) {
+    return getPlatformAdminWorkspaces()
+  }
+
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -84,6 +96,7 @@ export async function getUserWorkspaces(
     .order("created_at", { ascending: false })
 
   if (error || !data) {
+    logSupabaseError("getUserWorkspaces", error, { clerkUserId })
     handleAdminDataError("Could not load user workspaces", error)
   }
 
@@ -100,6 +113,33 @@ export async function getUserWorkspaces(
       status: workspace.status,
       verificationStatus: workspace.verification_status,
     }))
+}
+
+async function getPlatformAdminWorkspaces(): Promise<WorkspaceViewModel[]> {
+  const supabase = createSupabaseAdminClient()
+
+  if (!supabase) {
+    return []
+  }
+
+  const { data, error } = await supabase
+    .from("workspaces")
+    .select("id, clerk_org_id, slug, name, status, verification_status")
+    .order("created_at", { ascending: false })
+
+  if (error || !data) {
+    logSupabaseError("getPlatformAdminWorkspaces", error)
+    handleAdminDataError("Could not load platform workspaces", error)
+  }
+
+  return data.map((workspace) => ({
+    id: workspace.id,
+    clerkOrgId: workspace.clerk_org_id,
+    slug: workspace.slug,
+    name: workspace.name,
+    status: workspace.status,
+    verificationStatus: workspace.verification_status,
+  }))
 }
 
 function firstRelation<T>(value: T | T[] | null | undefined) {

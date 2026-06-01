@@ -4,7 +4,10 @@ import { ExternalLinkIcon } from "lucide-react"
 import { redirect } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
-import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import {
+  hasWorkspacePermission,
+  workspacePermissions,
+} from "@/lib/auth/workspace-policy"
 
 const workspaceLinks = [
   ["Perfil", "perfil"],
@@ -21,10 +24,13 @@ export default async function WorkspaceLayout({
   params: Promise<{ workspaceSlug: string }>
 }) {
   const { workspaceSlug } = await params
-  const { orgSlug, userId } = await auth()
-  const platformAdmin = await isPlatformAdmin(userId)
+  const { userId } = await auth()
+  const canViewWorkspace = await hasWorkspacePermission(
+    workspaceSlug,
+    workspacePermissions.workspaceView
+  )
 
-  if (!platformAdmin && orgSlug !== workspaceSlug) {
+  if (!userId || !canViewWorkspace) {
     redirect("/dashboard")
   }
 
@@ -33,7 +39,9 @@ export default async function WorkspaceLayout({
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <header className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Workspace</p>
+            <p className="text-sm font-medium text-muted-foreground">
+              Workspace
+            </p>
             <div className="mt-1 flex items-baseline gap-2">
               <h1 className="text-3xl font-medium tracking-tight">
                 {workspaceSlug}
@@ -54,7 +62,9 @@ export default async function WorkspaceLayout({
               <Button
                 key={segment}
                 nativeButton={false}
-                render={<Link href={`/dashboard/${workspaceSlug}/${segment}`} />}
+                render={
+                  <Link href={`/dashboard/${workspaceSlug}/${segment}`} />
+                }
                 variant="outline"
                 size="sm"
               >

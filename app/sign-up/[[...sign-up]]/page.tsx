@@ -15,7 +15,11 @@ export default function SignUpPage() {
           <p className="mt-2 text-sm text-muted-foreground">
             Agrega las variables de entorno de Clerk para habilitar el registro.
           </p>
-          <Button className="mt-4" nativeButton={false} render={<Link href="/" />}>
+          <Button
+            className="mt-4"
+            nativeButton={false}
+            render={<Link href="/" />}
+          >
             Volver al catálogo
           </Button>
         </div>

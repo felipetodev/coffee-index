@@ -37,10 +37,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import {
-  googleMapsUrl,
-  instagramUrl,
-} from "@/lib/cafes"
+import { instagramUrl } from "@/lib/social-links"
+import { googleMapsUrl } from "@/lib/utils"
 import type { CafeViewModel } from "@/lib/types"
 
 type CafeCatalogProps = {
@@ -91,8 +89,7 @@ export function CafeCatalog({
   }, [cafes, commune, query, selectedFeature])
 
   const favoriteCafes = useMemo(
-    () =>
-      cafes.filter((cafe) => cafe.id && favoriteCafeIdSet.has(cafe.id)),
+    () => cafes.filter((cafe) => cafe.id && favoriteCafeIdSet.has(cafe.id)),
     [cafes, favoriteCafeIdSet]
   )
 
@@ -147,18 +144,18 @@ export function CafeCatalog({
                 The index of specialty coffee culture in Chile.
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-                Cafeterías, barras y tostadores para guardar, visitar y volver
-                a encontrar
+                Cafeterías, barras y tostadores para guardar, visitar y volver a
+                encontrar
               </p>
             </div>
             <div className="w-fit rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                {cafes.length} lugares recomendados
+              {cafes.length} lugares recomendados
             </div>
           </div>
 
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <label className="relative block">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="cafe-search-input"
                 className="h-11 pl-9"
@@ -184,7 +181,9 @@ export function CafeCatalog({
             {[{ slug: "Todas", label: "Todas" }, ...features].map((feature) => (
               <Button
                 key={feature.slug}
-                variant={selectedFeature === feature.slug ? "default" : "outline"}
+                variant={
+                  selectedFeature === feature.slug ? "default" : "outline"
+                }
                 size="sm"
                 onClick={() => setSelectedFeature(feature.slug)}
               >
@@ -197,7 +196,10 @@ export function CafeCatalog({
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
         {favoriteCafes.length > 0 && (
-          <FavoriteCafesCarousel cafes={favoriteCafes} isSignedIn={isSignedIn} />
+          <FavoriteCafesCarousel
+            cafes={favoriteCafes}
+            isSignedIn={isSignedIn}
+          />
         )}
 
         <section className="grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
@@ -206,8 +208,8 @@ export function CafeCatalog({
               {filteredCafes.length} resultados
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Usa los filtros para encontrar cafés tranquilos, con brunch,
-              aptos para trabajar o simplemente pasar un buen rato
+              Usa los filtros para encontrar cafés tranquilos, con brunch, aptos
+              para trabajar o simplemente pasar un buen rato
             </p>
           </div>
         </section>
@@ -241,7 +243,8 @@ function FavoriteCafesCarousel({
         <div>
           <h2 className="text-xl font-medium tracking-tight">Favoritos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            ¿Ya volviste a visitar tus cafeterías favoritas? Comparte tu experiencia con la comunidad.
+            ¿Ya volviste a visitar tus cafeterías favoritas? Comparte tu
+            experiencia con la comunidad.
           </p>
         </div>
         <Badge variant="secondary">{cafes.length}</Badge>
@@ -296,7 +299,7 @@ function CafeCard({
         {cafe.id ? (
           <FavoriteButton
             cafeId={cafe.id}
-            className="absolute right-6 top-4"
+            className="absolute top-4 right-6"
             initialFavorite={isFavorite}
             isSignedIn={isSignedIn}
           />
@@ -305,7 +308,7 @@ function CafeCard({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <Link
-            className="rounded-sm transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="rounded-sm transition-colors hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             href={`/cafeterias/${cafe.slug}`}
           >
             {cafe.name}
@@ -363,7 +366,11 @@ function CafeQuickView({ cafe }: { cafe: CafeViewModel }) {
 
   return (
     <Dialog key={cafe.slug}>
-      <DialogTrigger render={<Button variant="outline" className="cursor-pointer" size="sm" />}>
+      <DialogTrigger
+        render={
+          <Button variant="outline" className="cursor-pointer" size="sm" />
+        }
+      >
         Vista rápida
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl">
@@ -404,7 +411,7 @@ function CafeQuickView({ cafe }: { cafe: CafeViewModel }) {
               ))}
             </div>
           </div>
-          <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4 h-max">
+          <div className="flex h-max flex-col gap-3 rounded-lg border bg-muted/30 p-4">
             <div>
               <p className="text-sm font-medium">Dirección</p>
               <div className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
@@ -446,7 +453,13 @@ function CafeQuickView({ cafe }: { cafe: CafeViewModel }) {
             <ButtonGroup className="mt-auto">
               <Button
                 nativeButton={false}
-                render={<a href={instagramUrl(cafe.instagram)} target="_blank" rel="noreferrer" />}
+                render={
+                  <a
+                    href={instagramUrl(cafe.instagram)}
+                    target="_blank"
+                    rel="noreferrer"
+                  />
+                }
                 variant="outline"
                 size="sm"
               >
@@ -456,7 +469,9 @@ function CafeQuickView({ cafe }: { cafe: CafeViewModel }) {
               {website?.url && (
                 <Button
                   nativeButton={false}
-                  render={<a href={website.url} target="_blank" rel="noreferrer" />}
+                  render={
+                    <a href={website.url} target="_blank" rel="noreferrer" />
+                  }
                   variant="outline"
                   size="sm"
                 >

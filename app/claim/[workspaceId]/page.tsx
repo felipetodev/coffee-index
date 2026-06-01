@@ -41,7 +41,11 @@ export default async function ClaimPage({
             {!isSignedIn ? (
               <div className="grid gap-4 text-sm text-muted-foreground">
                 <p>Necesitas iniciar sesión para solicitar acceso al local.</p>
-                <Button className="w-fit" nativeButton={false} render={<Link href="/sign-in" />}>
+                <Button
+                  className="w-fit"
+                  nativeButton={false}
+                  render={<Link href="/sign-in" />}
+                >
                   Entrar
                 </Button>
               </div>
@@ -51,7 +55,7 @@ export default async function ClaimPage({
                 <label className="grid gap-2 text-sm font-medium">
                   Prueba de ownership
                   <textarea
-                    className="min-h-36 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="min-h-36 rounded-md border border-input bg-background px-3 py-2 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     name="proof"
                     placeholder="Cuéntanos tu rol, email de contacto y número de teléfono para comunicarnos por WhatsApp para validar tu solicitud."
                     required

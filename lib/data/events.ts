@@ -4,6 +4,12 @@ import { auth } from "@clerk/nextjs/server"
 
 import { isPlatformAdmin } from "@/lib/auth/platform-admin"
 import {
+  hasWorkspacePermission,
+  workspacePermissions,
+  type WorkspacePermission,
+} from "@/lib/auth/workspace-policy"
+import { logSupabaseError } from "@/lib/supabase/errors"
+import {
   createPublicSupabaseClient,
   createSupabaseAdminClient,
 } from "@/lib/supabase/server"
@@ -119,6 +125,7 @@ type EventRow = {
 
 type CafeRelation = {
   id: string
+  workspace_id?: string | null
   slug: string
   name: string
 }
@@ -203,6 +210,10 @@ export async function getWorkspaceEventsData(
     .maybeSingle()
 
   if (workspaceError || !workspaceData) {
+    logSupabaseError("getWorkspaceEventsData (workspace)", workspaceError, {
+      workspaceSlug,
+    })
+
     return null
   }
 
@@ -226,6 +237,10 @@ export async function getWorkspaceEventsData(
     .order("sort_order", { referencedTable: "event_media", ascending: true })
 
   if (error || !data) {
+    logSupabaseError("getWorkspaceEventsData (events)", error, {
+      workspaceId: workspace.id,
+    })
+
     return null
   }
 
@@ -245,7 +260,7 @@ export async function getWorkspaceEventsData(
 export async function getPublishedEventBySlug(
   eventSlug: string
 ): Promise<EventViewModel | null> {
-  const supabase = createSupabaseAdminClient() ?? createPublicSupabaseClient()
+  const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
     return null
@@ -259,6 +274,8 @@ export async function getPublishedEventBySlug(
     .maybeSingle()
 
   if (error || !data) {
+    logSupabaseError("getPublishedEventBySlug", error, { eventSlug })
+
     return null
   }
 
@@ -276,17 +293,18 @@ export async function getActiveEventsForCafe(
     return []
   }
 
-  const supabase = createSupabaseAdminClient() ?? createPublicSupabaseClient()
+  const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
     return []
   }
 
+  const now = new Date().toISOString()
   let query = supabase
     .from("events")
     .select(eventSelect)
     .eq("status", "published")
-    .gt("ends_at", new Date().toISOString())
+    .or(`ends_at.gt.${now},and(ends_at.is.null,starts_at.gte.${now})`)
     .order("starts_at", { ascending: true })
     .limit(3)
 
@@ -297,6 +315,8 @@ export async function getActiveEventsForCafe(
   const { data, error } = await query
 
   if (error || !data) {
+    logSupabaseError("getActiveEventsForCafe", error, { cafeId, workspaceId })
+
     return []
   }
 
@@ -319,6 +339,8 @@ export async function getAdminEvents(): Promise<EventViewModel[]> {
     .limit(12)
 
   if (error || !data) {
+    logSupabaseError("getAdminEvents", error)
+
     return []
   }
 
@@ -338,16 +360,25 @@ export async function getFavoriteFeedEvents(): Promise<EventViewModel[]> {
     return []
   }
 
-  const { data: favorites } = await supabase
+  const { data: favorites, error: favoritesError } = await supabase
     .from("cafe_favorites")
     .select("cafe_id")
     .eq("clerk_user_id", userId)
 
-  const cafeIds = (favorites ?? [])
-    .map((favorite) => favorite.cafe_id)
-    .filter((cafeId): cafeId is string => typeof cafeId === "string")
+  if (favoritesError) {
+    logSupabaseError("getFavoriteFeedEvents (favorites)", favoritesError, {
+      userId,
+    })
+    return []
+  }
 
-  if (cafeIds.length === 0) {
+  const workspaceIds = await getWorkspaceIdsForCafeIds(
+    (favorites ?? [])
+      .map((favorite) => favorite.cafe_id)
+      .filter((cafeId): cafeId is string => typeof cafeId === "string")
+  )
+
+  if (workspaceIds.length === 0) {
     return []
   }
 
@@ -355,41 +386,54 @@ export async function getFavoriteFeedEvents(): Promise<EventViewModel[]> {
     .from("events")
     .select(eventSelect)
     .eq("status", "published")
+    .in("workspace_id", workspaceIds)
     .order("starts_at", { ascending: false })
     .limit(60)
 
   if (error || !data) {
+    logSupabaseError("getFavoriteFeedEvents", error, { userId })
+
     return []
   }
 
-  return (data as unknown as EventRow[])
-    .map(mapEventRow)
-    .filter((event) => cafeIds.includes(event.cafeId))
+  return (data as unknown as EventRow[]).map(mapEventRow)
 }
 
 export async function getExploreEvents(): Promise<EventViewModel[]> {
   const { userId } = await auth()
-  const supabase = createSupabaseAdminClient() ?? createPublicSupabaseClient()
+  const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
     return []
   }
 
-  const favoriteIds = userId ? await getFavoriteCafeIds(userId) : []
-  const { data, error } = await supabase
+  const favoriteWorkspaceIds = userId
+    ? await getFavoriteWorkspaceIds(userId)
+    : []
+  let query = supabase
     .from("events")
     .select(eventSelect)
     .eq("status", "published")
     .order("starts_at", { ascending: false })
     .limit(80)
 
+  if (favoriteWorkspaceIds.length > 0) {
+    query = query.not(
+      "workspace_id",
+      "in",
+      `(${favoriteWorkspaceIds.join(",")})`
+    )
+  }
+
+  const { data, error } = await query
+
   if (error || !data) {
+    logSupabaseError("getExploreEvents", error, { userId })
+
     return []
   }
 
-  return (data as unknown as EventRow[])
-    .map(mapEventRow)
-    .filter((event) => !favoriteIds.includes(event.cafeId))
+  return (data as unknown as EventRow[]).map(mapEventRow)
 }
 
 export async function getActiveEventNotifications(
@@ -401,11 +445,17 @@ export async function getActiveEventNotifications(
     return []
   }
 
-  await supabase
+  const { error: deleteError } = await supabase
     .from("event_notifications")
     .delete()
     .eq("recipient_clerk_user_id", userId)
     .lte("expires_at", new Date().toISOString())
+
+  if (deleteError) {
+    logSupabaseError("getActiveEventNotifications (cleanup)", deleteError, {
+      userId,
+    })
+  }
 
   const { data, error } = await supabase
     .from("event_notifications")
@@ -418,6 +468,8 @@ export async function getActiveEventNotifications(
     .limit(10)
 
   if (error || !data) {
+    logSupabaseError("getActiveEventNotifications", error, { userId })
+
     return []
   }
 
@@ -448,13 +500,35 @@ export async function getActiveEventNotifications(
 }
 
 export async function viewerCanManageEvent(eventId: string, userId: string) {
+  return viewerHasEventPermission(
+    eventId,
+    userId,
+    workspacePermissions.commentsModerate
+  )
+}
+
+export async function viewerCanReplyAsWorkspace(
+  eventId: string,
+  userId: string
+) {
+  return viewerHasEventPermission(
+    eventId,
+    userId,
+    workspacePermissions.commentsReplyAsLocal
+  )
+}
+
+async function viewerHasEventPermission(
+  eventId: string,
+  userId: string,
+  permission: WorkspacePermission
+) {
   const platformAdmin = await isPlatformAdmin(userId)
 
   if (platformAdmin) {
     return true
   }
 
-  const session = await auth()
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -471,17 +545,9 @@ export async function viewerCanManageEvent(eventId: string, userId: string) {
   } | null
   const workspace = firstRelation(event?.workspaces)
 
-  return workspace?.slug === session.orgSlug && isWorkspaceManagerRole(getCurrentOrgRole(session))
-}
-
-export function isWorkspaceManagerRole(role: string) {
-  return new Set([
-    "org:admin",
-    "org:cafe_owner",
-    "org:cafe_admin",
-    "org:cafe_events:create",
-    "org:cafe_events:approve",
-  ]).has(role)
+  return workspace?.slug
+    ? hasWorkspacePermission(workspace.slug, permission)
+    : false
 }
 
 async function getFavoriteCafeIds(userId: string) {
@@ -491,18 +557,61 @@ async function getFavoriteCafeIds(userId: string) {
     return []
   }
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("cafe_favorites")
     .select("cafe_id")
     .eq("clerk_user_id", userId)
+
+  if (error) {
+    logSupabaseError("getFavoriteCafeIds", error, { userId })
+    return []
+  }
 
   return (data ?? [])
     .map((favorite) => favorite.cafe_id)
     .filter((cafeId): cafeId is string => typeof cafeId === "string")
 }
 
+async function getFavoriteWorkspaceIds(userId: string) {
+  const cafeIds = await getFavoriteCafeIds(userId)
+
+  return getWorkspaceIdsForCafeIds(cafeIds)
+}
+
+async function getWorkspaceIdsForCafeIds(cafeIds: string[]) {
+  const uniqueCafeIds = [...new Set(cafeIds)].filter(Boolean)
+  const supabase = createSupabaseAdminClient()
+
+  if (!supabase || uniqueCafeIds.length === 0) {
+    return []
+  }
+
+  const { data, error } = await supabase
+    .from("cafes")
+    .select("workspace_id")
+    .in("id", uniqueCafeIds)
+
+  if (error) {
+    logSupabaseError("getWorkspaceIdsForCafeIds", error, {
+      cafeIds: uniqueCafeIds,
+    })
+    return []
+  }
+
+  return [
+    ...new Set(
+      (data ?? [])
+        .map((cafe) => cafe.workspace_id)
+        .filter(
+          (workspaceId): workspaceId is string =>
+            typeof workspaceId === "string"
+        )
+    ),
+  ]
+}
+
 async function getEventComments(eventId: string) {
-  const supabase = createSupabaseAdminClient() ?? createPublicSupabaseClient()
+  const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
     return []
@@ -510,17 +619,23 @@ async function getEventComments(eventId: string) {
 
   const { data, error } = await supabase
     .from("event_comments")
-    .select("id, parent_id, author_clerk_user_id, body, is_workspace_reply, created_at")
+    .select(
+      "id, parent_id, author_clerk_user_id, body, is_workspace_reply, created_at"
+    )
     .eq("event_id", eventId)
     .is("hidden_at", null)
     .order("created_at", { ascending: true })
 
   if (error || !data) {
+    logSupabaseError("getEventComments", error, { eventId })
+
     return []
   }
 
   const rows = data as unknown as EventCommentRow[]
-  const profiles = await getProfilesByUserId(rows.map((row) => row.author_clerk_user_id))
+  const profiles = await getProfilesByUserId(
+    rows.map((row) => row.author_clerk_user_id)
+  )
   const mapped = rows.map((row) => mapCommentRow(row, profiles))
   const byParent = new Map<string | null, EventCommentViewModel[]>()
 
@@ -550,6 +665,8 @@ async function getProfilesByUserId(userIds: string[]) {
     .in("clerk_user_id", uniqueUserIds)
 
   if (error || !data) {
+    logSupabaseError("getProfilesByUserId", error, { userIds: uniqueUserIds })
+
     return new Map<string, ProfileRow>()
   }
 
@@ -595,7 +712,9 @@ function mapEventRow(row: EventRow): EventViewModel {
 function mapMediaRow(row: EventMediaRow): EventMediaViewModel {
   const bucket = row.storage_bucket ?? eventMediaBucket
   const supabase = createPublicSupabaseClient() ?? createSupabaseAdminClient()
-  const { data } = supabase?.storage.from(bucket).getPublicUrl(row.storage_path) ?? {
+  const { data } = supabase?.storage
+    .from(bucket)
+    .getPublicUrl(row.storage_path) ?? {
     data: { publicUrl: row.storage_path },
   }
 
@@ -628,19 +747,6 @@ function mapCommentRow(
 
 function firstRelation<T>(value: T | T[] | null | undefined) {
   return Array.isArray(value) ? value[0] : value
-}
-
-function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as Record<string, unknown> | null | undefined
-  const claimRole = claims?.org_role
-
-  if (typeof claimRole === "string") {
-    return claimRole
-  }
-
-  const sessionWithRole = session as typeof session & { orgRole?: unknown }
-
-  return typeof sessionWithRole.orgRole === "string" ? sessionWithRole.orgRole : ""
 }
 
 const eventSelect = `

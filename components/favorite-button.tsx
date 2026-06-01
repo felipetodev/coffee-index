@@ -72,7 +72,9 @@ export function FavoriteButton({
     return (
       <FavoriteFormWrapper cafeId={cafeId} formAction={formAction}>
         <Button
-          aria-label={isFavorite ? "Quitar de favoritos" : "Guardar en favoritos"}
+          aria-label={
+            isFavorite ? "Quitar de favoritos" : "Guardar en favoritos"
+          }
           aria-pressed={isFavorite}
           className={className}
           disabled={isPending}
@@ -92,7 +94,8 @@ export function FavoriteButton({
             <HeartIcon
               data-icon="inline-start"
               className={`${isFavorite ? "fill-red-500 text-red-500" : ""}`}
-            />)} 
+            />
+          )}
           {children}
         </Button>
       </FavoriteFormWrapper>
@@ -112,10 +115,7 @@ export function FavoriteButton({
         variant="ghost"
       >
         <HeartIcon
-          className={cn(
-            "size-5",
-            isFavorite && "fill-red-500 text-red-500"
-          )}
+          className={cn("size-5", isFavorite && "fill-red-500 text-red-500")}
         />
       </Button>
     </FavoriteFormWrapper>

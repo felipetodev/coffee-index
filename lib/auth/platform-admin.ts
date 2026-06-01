@@ -43,7 +43,10 @@ export async function syncCurrentUserProfile(userId?: string) {
 
   await supabase.from("profiles").upsert({
     clerk_user_id: clerkUserId,
-    email: primaryEmail?.emailAddress ?? user?.emailAddresses[0]?.emailAddress ?? null,
+    email:
+      primaryEmail?.emailAddress ??
+      user?.emailAddresses[0]?.emailAddress ??
+      null,
     name: [user?.firstName, user?.lastName].filter(Boolean).join(" "),
     image_url: user?.imageUrl ?? null,
   })

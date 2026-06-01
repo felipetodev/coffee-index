@@ -33,7 +33,10 @@ export function socialHandle(value: string) {
   return normalizeInstagramInput(value)
 }
 
-export function socialUrl(platform: "instagram" | "tiktok" | "x", value: string) {
+export function socialUrl(
+  platform: "instagram" | "tiktok" | "x",
+  value: string
+) {
   if (value.startsWith("http")) {
     return value
   }
@@ -51,7 +54,14 @@ export function socialUrl(platform: "instagram" | "tiktok" | "x", value: string)
   return `https://x.com/${handle}`
 }
 
-export function createSocialLinkRows(cafeId: string, payload: CafeSubmissionPayload) {
+export function instagramUrl(handle: string) {
+  return `https://instagram.com/${handle.replace("@", "")}`
+}
+
+export function createSocialLinkRows(
+  cafeId: string,
+  payload: CafeSubmissionPayload
+) {
   return [
     payload.website
       ? {
@@ -94,7 +104,9 @@ export function createSocialLinkRows(cafeId: string, payload: CafeSubmissionPayl
       ? {
           cafe_id: cafeId,
           platform: "other",
-          url: payload.otherSocial.startsWith("http") ? payload.otherSocial : "",
+          url: payload.otherSocial.startsWith("http")
+            ? payload.otherSocial
+            : "",
           handle: payload.otherSocial.startsWith("http")
             ? null
             : socialHandle(payload.otherSocial),

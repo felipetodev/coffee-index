@@ -58,7 +58,8 @@ export default async function FeedPage() {
               <div>
                 <p className="font-medium">No hay eventos en tus favoritos.</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Guarda cafeterias o explora otros eventos para encontrar algo nuevo.
+                  Guarda cafeterias o explora otros eventos para encontrar algo
+                  nuevo.
                 </p>
               </div>
             </CardContent>

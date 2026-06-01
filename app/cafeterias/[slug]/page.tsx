@@ -20,11 +20,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import {
-  googleMapsUrl,
-  instagramUrl,
-} from "@/lib/cafes"
 import { getPublishedCafeBySlug, getPublishedCafes } from "@/lib/data/cafes"
+import { instagramUrl } from "@/lib/social-links"
+import { googleMapsUrl } from "@/lib/utils"
 import { getActiveEventsForCafe } from "@/lib/data/events"
 import { getViewerCafeState, getVisibleCafeReviews } from "@/lib/data/reviews"
 import {
@@ -44,9 +42,11 @@ type CafePageProps = {
 export const revalidate = 3600
 
 export function generateStaticParams() {
-  return getPublishedCafes().then((cafes) => cafes.map((cafe) => ({
-    slug: cafe.slug,
-  })))
+  return getPublishedCafes().then((cafes) =>
+    cafes.map((cafe) => ({
+      slug: cafe.slug,
+    }))
+  )
 }
 
 export async function generateMetadata({
@@ -158,7 +158,9 @@ export default async function CafePage({ params }: CafePageProps) {
               <div
                 className={cn(
                   "grid size-9 shrink-0 place-items-center rounded-lg text-white shadow-sm",
-                  highlightedEventIsHappening ? "bg-emerald-500" : "bg-amber-500"
+                  highlightedEventIsHappening
+                    ? "bg-emerald-500"
+                    : "bg-amber-500"
                 )}
               >
                 <SparklesIcon className="size-4" />
@@ -171,7 +173,9 @@ export default async function CafePage({ params }: CafePageProps) {
                 </p>
                 <p className="mt-1 truncate text-sm">
                   {highlightedEvent.title}
-                  {highlightedEvent.subtitle ? ` • ${highlightedEvent.subtitle}` : ""}
+                  {highlightedEvent.subtitle
+                    ? ` • ${highlightedEvent.subtitle}`
+                    : ""}
                 </p>
               </div>
             </div>
@@ -258,8 +262,9 @@ export default async function CafePage({ params }: CafePageProps) {
                   <div className="rounded-lg border border-dashed bg-muted/30 p-4">
                     <p className="text-sm font-medium">¿Eres dueño?</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Verifica este negocio y obten acceso para actualizar la información y destacarlo
-                      como una cafetería verificada en coffee index!
+                      Verifica este negocio y obten acceso para actualizar la
+                      información y destacarlo como una cafetería verificada en
+                      coffee index!
                     </p>
                     <Button
                       className="mt-3"
@@ -269,7 +274,10 @@ export default async function CafePage({ params }: CafePageProps) {
                       size="sm"
                     >
                       Verificar{" "}
-                      <VerifiedIcon className="text-[#3295F6]" data-icon="inline-end" />
+                      <VerifiedIcon
+                        className="text-[#3295F6]"
+                        data-icon="inline-end"
+                      />
                     </Button>
                   </div>
                   <Separator />
@@ -291,7 +299,7 @@ export default async function CafePage({ params }: CafePageProps) {
                 <>
                   <div>
                     <p className="text-sm font-medium">Horarios</p>
-                    <div className="mt-2 flex flex-col gap-1 whitespace-pre-line text-sm text-muted-foreground">
+                    <div className="mt-2 flex flex-col gap-1 text-sm whitespace-pre-line text-muted-foreground">
                       {hoursText.split("\n").map((line) => (
                         <p key={line}>{line}</p>
                       ))}
@@ -352,7 +360,7 @@ export default async function CafePage({ params }: CafePageProps) {
                   className="mt-4 h-48"
                   name={cafe.name}
                 />
-              <div className="mt-3 flex flex-col gap-2">
+                <div className="mt-3 flex flex-col gap-2">
                   {cafe.addresses.map((address) => (
                     <Button
                       key={address}
@@ -402,5 +410,7 @@ function formatEventDate(value: string) {
 function isEventHappeningNow(startsAt: string, endsAt: string) {
   const now = Date.now()
 
-  return new Date(startsAt).getTime() <= now && now <= new Date(endsAt).getTime()
+  return (
+    new Date(startsAt).getTime() <= now && now <= new Date(endsAt).getTime()
+  )
 }

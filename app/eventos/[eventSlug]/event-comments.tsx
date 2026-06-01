@@ -21,14 +21,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 const initialState: EventCommentActionState = {}
 
 export function EventComments({
-  canManage,
+  canModerateComments,
+  canReplyAsWorkspace,
   comments,
   eventId,
   eventSlug,
   cafeName,
   isSignedIn,
 }: {
-  canManage: boolean
+  canModerateComments: boolean
+  canReplyAsWorkspace: boolean
   comments: EventCommentViewModel[]
   eventId: string
   eventSlug: string
@@ -56,7 +58,7 @@ export function EventComments({
             <input name="eventId" type="hidden" value={eventId} />
             <input name="eventSlug" type="hidden" value={eventSlug} />
             <textarea
-              className="min-h-24 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="min-h-24 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               name="body"
               placeholder="Comenta o pregunta algo sobre este evento..."
               required
@@ -79,12 +81,13 @@ export function EventComments({
             </p>
           ) : (
             comments.map((comment) => (
-            <CommentThread
-              canManage={canManage}
-              cafeName={cafeName}
-              comment={comment}
-              eventId={eventId}
-              eventSlug={eventSlug}
+              <CommentThread
+                canModerateComments={canModerateComments}
+                canReplyAsWorkspace={canReplyAsWorkspace}
+                cafeName={cafeName}
+                comment={comment}
+                eventId={eventId}
+                eventSlug={eventSlug}
                 key={comment.id}
               />
             ))
@@ -96,13 +99,15 @@ export function EventComments({
 }
 
 function CommentThread({
-  canManage,
+  canModerateComments,
+  canReplyAsWorkspace,
   cafeName,
   comment,
   eventId,
   eventSlug,
 }: {
-  canManage: boolean
+  canModerateComments: boolean
+  canReplyAsWorkspace: boolean
   cafeName: string
   comment: EventCommentViewModel
   eventId: string
@@ -111,7 +116,7 @@ function CommentThread({
   return (
     <div className="grid gap-3 rounded-lg border p-3">
       <CommentBubble
-        canManage={canManage}
+        canModerateComments={canModerateComments}
         cafeName={cafeName}
         comment={comment}
         eventId={eventId}
@@ -121,7 +126,7 @@ function CommentThread({
         <div className="ml-5 grid gap-3 border-l pl-3">
           {comment.replies.map((reply) => (
             <CommentBubble
-              canManage={canManage}
+              canModerateComments={canModerateComments}
               cafeName={cafeName}
               comment={reply}
               eventId={eventId}
@@ -131,21 +136,25 @@ function CommentThread({
           ))}
         </div>
       ) : null}
-      {canManage ? (
-        <ReplyForm eventId={eventId} eventSlug={eventSlug} parentId={comment.id} />
+      {canReplyAsWorkspace ? (
+        <ReplyForm
+          eventId={eventId}
+          eventSlug={eventSlug}
+          parentId={comment.id}
+        />
       ) : null}
     </div>
   )
 }
 
 function CommentBubble({
-  canManage,
+  canModerateComments,
   cafeName,
   comment,
   eventId,
   eventSlug,
 }: {
-  canManage: boolean
+  canModerateComments: boolean
   cafeName: string
   comment: EventCommentViewModel
   eventId: string
@@ -166,18 +175,23 @@ function CommentBubble({
             {comment.isWorkspaceReply ? cafeName : comment.authorName}
           </span>
           {comment.isWorkspaceReply ? (
-            <VerifiedIcon className="text-[#3295F6] size-3" />
+            <VerifiedIcon className="size-3 text-[#3295F6]" />
           ) : null}
           <span className="text-xs text-muted-foreground">
             {formatRelative(comment.createdAt)}
           </span>
         </div>
-        {canManage ? (
+        {canModerateComments ? (
           <form action={action}>
             <input name="eventId" type="hidden" value={eventId} />
             <input name="eventSlug" type="hidden" value={eventSlug} />
             <input name="commentId" type="hidden" value={comment.id} />
-            <Button disabled={isPending} size="icon-xs" type="submit" variant="ghost">
+            <Button
+              disabled={isPending}
+              size="icon-xs"
+              type="submit"
+              variant="ghost"
+            >
               <Trash2Icon />
               <span className="sr-only">Ocultar comentario</span>
             </Button>
@@ -212,12 +226,18 @@ function ReplyForm({
       <input name="parentId" type="hidden" value={parentId} />
       <input name="isWorkspaceReply" type="hidden" value="true" />
       <textarea
-        className="min-h-16 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="min-h-16 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         name="body"
         placeholder="Responder como local..."
         required
       />
-      <Button className="w-fit" disabled={isPending} size="sm" type="submit" variant="outline">
+      <Button
+        className="w-fit"
+        disabled={isPending}
+        size="sm"
+        type="submit"
+        variant="outline"
+      >
         <SendIcon data-icon="inline-start" />
         Responder
       </Button>

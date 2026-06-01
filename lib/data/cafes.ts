@@ -1,13 +1,10 @@
 import "server-only"
 
-import {
-  cafeFeatureLabels,
-  cafes as staticCafes,
-  type CafeImage,
-} from "@/lib/cafes"
+import { logSupabaseError } from "@/lib/supabase/errors"
 import { createPublicSupabaseClient } from "@/lib/supabase/server"
 import type {
   CafeFeatureViewModel,
+  CafeImage,
   CafeSocialLinkViewModel,
   CafeViewModel,
   VerificationStatus,
@@ -58,13 +55,16 @@ type CafeRow = {
   contact_phone: string | null
   hours_text: string | null
   status: CafeViewModel["status"]
-  workspaces: {
-    status: CafeViewModel["workspaceStatus"]
-    verification_status: VerificationStatus
-  } | null | Array<{
-    status: CafeViewModel["workspaceStatus"]
-    verification_status: VerificationStatus
-  }>
+  workspaces:
+    | {
+        status: CafeViewModel["workspaceStatus"]
+        verification_status: VerificationStatus
+      }
+    | null
+    | Array<{
+        status: CafeViewModel["workspaceStatus"]
+        verification_status: VerificationStatus
+      }>
   cafe_locations: CafeLocationRow[] | null
   cafe_media: CafeMediaRow[] | null
   cafe_features: CafeFeatureRow[] | null
@@ -72,24 +72,11 @@ type CafeRow = {
   cafe_social_links: CafeSocialLinkRow[] | null
 }
 
-export function getStaticCafeViewModels(): CafeViewModel[] {
-  return staticCafes.map((cafe) => ({
-    ...cafe,
-    features: cafe.features.map((feature) => ({
-      slug: feature,
-      label: cafeFeatureLabels[feature],
-    })),
-    status: "published",
-    verificationStatus: "unverified",
-    workspaceStatus: "seeded",
-  }))
-}
-
 export async function getPublishedCafes(): Promise<CafeViewModel[]> {
   const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
-    return getStaticCafeViewModels()
+    return []
   }
 
   const { data, error } = await supabase
@@ -118,7 +105,8 @@ export async function getPublishedCafes(): Promise<CafeViewModel[]> {
     .order("name")
 
   if (error || !data) {
-    return getStaticCafeViewModels()
+    logSupabaseError("getPublishedCafes", error, { status: "published" })
+    return []
   }
 
   return (data as unknown as CafeRow[]).map(mapCafeRow)
@@ -130,7 +118,7 @@ export async function getPublishedCafeBySlug(
   const supabase = createPublicSupabaseClient()
 
   if (!supabase) {
-    return getStaticCafeViewModels().find((cafe) => cafe.slug === slug) ?? null
+    return null
   }
 
   const { data, error } = await supabase
@@ -160,7 +148,11 @@ export async function getPublishedCafeBySlug(
     .maybeSingle()
 
   if (error || !data) {
-    return getStaticCafeViewModels().find((cafe) => cafe.slug === slug) ?? null
+    logSupabaseError("getPublishedCafeBySlug", error, {
+      slug,
+      status: "published",
+    })
+    return null
   }
 
   return mapCafeRow(data as unknown as CafeRow)
@@ -202,7 +194,9 @@ function mapCafeRow(row: CafeRow): CafeViewModel {
 function mapFeatures(rows: CafeFeatureRow[]): CafeFeatureViewModel[] {
   return rows
     .map((item) => item.features)
-    .filter((feature): feature is NonNullable<typeof feature> => Boolean(feature))
+    .filter((feature): feature is NonNullable<typeof feature> =>
+      Boolean(feature)
+    )
     .map((feature) => ({
       slug: feature.slug,
       label: feature.label,
@@ -223,7 +217,9 @@ function mediaUrl(row: CafeMediaRow) {
     return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${row.storage_bucket}/${row.storage_path}`
   }
 
-  return row.storage_path.startsWith("/") ? row.storage_path : `/${row.storage_path}`
+  return row.storage_path.startsWith("/")
+    ? row.storage_path
+    : `/${row.storage_path}`
 }
 
 function mapSocialLinks(rows: CafeSocialLinkRow[]): CafeSocialLinkViewModel[] {

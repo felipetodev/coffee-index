@@ -17,7 +17,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { getPublishedEventBySlug, viewerCanManageEvent } from "@/lib/data/events"
+import {
+  getPublishedEventBySlug,
+  viewerCanManageEvent,
+  viewerCanReplyAsWorkspace,
+} from "@/lib/data/events"
 import { siteConfig } from "@/lib/seo"
 
 type EventPageProps = {
@@ -45,7 +49,9 @@ export async function generateMetadata({
       siteName: siteConfig.name,
       title: event.title,
       description: event.subtitle ?? event.description,
-      images: event.media[0] ? [{ url: event.media[0].url, alt: event.title }] : [],
+      images: event.media[0]
+        ? [{ url: event.media[0].url, alt: event.title }]
+        : [],
     },
   }
 }
@@ -59,7 +65,12 @@ export default async function EventPage({ params }: EventPageProps) {
   }
 
   const { userId } = await auth()
-  const canManage = userId ? await viewerCanManageEvent(event.id, userId) : false
+  const [canModerateComments, canReplyAsWorkspace] = userId
+    ? await Promise.all([
+        viewerCanManageEvent(event.id, userId),
+        viewerCanReplyAsWorkspace(event.id, userId),
+      ])
+    : [false, false]
 
   return (
     <main className="min-h-svh bg-background">
@@ -107,14 +118,15 @@ export default async function EventPage({ params }: EventPageProps) {
                 <CardTitle>Detalles</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">
+                <p className="text-sm leading-7 whitespace-pre-line text-muted-foreground">
                   {event.description}
                 </p>
               </CardContent>
             </Card>
 
             <EventComments
-              canManage={canManage}
+              canModerateComments={canModerateComments}
+              canReplyAsWorkspace={canReplyAsWorkspace}
               cafeName={event.cafeName}
               comments={event.comments}
               eventId={event.id}
@@ -159,7 +171,11 @@ export default async function EventPage({ params }: EventPageProps) {
                   <Button
                     nativeButton={false}
                     render={
-                      <a href={event.externalUrl} target="_blank" rel="noreferrer" />
+                      <a
+                        href={event.externalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      />
                     }
                   >
                     Link del evento

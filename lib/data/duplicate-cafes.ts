@@ -1,5 +1,6 @@
 import "server-only"
 
+import { logSupabaseError } from "@/lib/supabase/errors"
 import { normalizeSocialHandle } from "@/lib/social-links"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
@@ -26,18 +27,26 @@ export async function checkCafeDuplicateByInstagram(
     }
   }
 
-  const [
-    { data: socialLink },
-    { data: submission },
-  ] = await Promise.all([
-    supabase
-      .from("cafe_social_links")
-      .select("id")
-      .eq("platform", "instagram")
-      .eq("normalized_handle", instagramHandle)
-      .maybeSingle(),
-    getActiveSubmission(instagramHandle, options.excludeSubmissionId),
-  ])
+  const [{ data: socialLink, error: socialLinkError }, { data: submission }] =
+    await Promise.all([
+      supabase
+        .from("cafe_social_links")
+        .select("id")
+        .eq("platform", "instagram")
+        .eq("normalized_handle", instagramHandle)
+        .maybeSingle(),
+      getActiveSubmission(instagramHandle, options.excludeSubmissionId),
+    ])
+
+  if (socialLinkError) {
+    logSupabaseError(
+      "checkCafeDuplicateByInstagram (socialLink)",
+      socialLinkError,
+      {
+        instagramHandle,
+      }
+    )
+  }
 
   return {
     instagramHandle,
@@ -75,5 +84,14 @@ async function getActiveSubmission(
     query = query.neq("id", excludeSubmissionId)
   }
 
-  return query.maybeSingle()
+  const result = await query.maybeSingle()
+
+  if (result.error) {
+    logSupabaseError("getActiveSubmission", result.error, {
+      instagramHandle,
+      excludeSubmissionId,
+    })
+  }
+
+  return result
 }
