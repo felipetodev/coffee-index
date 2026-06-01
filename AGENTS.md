@@ -87,14 +87,28 @@ Provisioned custom permissions:
 - `org:cafe_media:manage`
 - `org:cafe_hours:edit`
 - `org:cafe_events:create`
+- `org:cafe_events:edit`
 - `org:cafe_events:approve`
+- `org:cafe_events:delete`
+- `org:cafe_comments:reply_as_local`
+- `org:cafe_comments:moderate`
 - `org:cafe_members:manage`
+- `org:cafe_workspace:view`
 
 `org:cafe_admin` has all custom cafe permissions plus Clerk system membership read/manage permissions.
 
-`org:cafe_collaborator` is an operational cafe role. In the app it can manage cafe media, create events, edit existing events, and reply to event comments as the cafe/local. It must not publish events directly, delete events, hide/moderate public comments, edit the cafe profile, or manage team members unless the authorization helpers are deliberately changed.
+`org:cafe_collaborator` is an operational cafe role. In Clerk it should have `org:cafe_workspace:view`, `org:cafe_media:manage`, `org:cafe_events:create`, `org:cafe_events:edit`, and `org:cafe_comments:reply_as_local`. It must not have publish/delete/moderation/profile/team permissions unless the product policy deliberately changes.
 
-Workspace role checks are centralized in `lib/auth/workspace-roles.ts`. Keep create/edit/reply permissions separate from publish/delete/moderation permissions so a collaborator does not accidentally become a full event manager.
+Workspace authorization is centralized in `lib/auth/workspace-policy.ts` and must check Clerk permissions with `auth().has({ permission })`, not role names. Keep create/edit/reply permissions separate from publish/delete/moderation permissions so a collaborator does not accidentally become a full event manager.
+
+Clerk `org:sys_*` permissions are not available in server-side session claims for `auth().has({ permission })`; do not use them for app authorization. Use custom cafe permissions for app policy and call Clerk Backend API as system when needed.
+
+Event publication policy:
+
+- A cafe user with `org:cafe_events:approve` publishes immediately when creating an event. `org:cafe_admin` has this permission.
+- A cafe user with `org:cafe_events:create` but without `org:cafe_events:approve` creates events as `pending_review`. `org:cafe_collaborator` follows this path.
+- Pending events can be approved by cafe admins from `/dashboard/[workspaceSlug]/eventos` or by platform admins from `/admin/eventos`.
+- Public feed/detail reads only expose `published` events, so every `pending_review` event must have an explicit approval path.
 
 Submission and claim approval flows assign the requester as `org:cafe_admin` in Clerk and in `workspace_memberships`. Do not fall back to `org:admin` for cafe owners; `org:admin` is still Clerk's default elevated organization role, but cafe workspaces should use `org:cafe_admin`.
 

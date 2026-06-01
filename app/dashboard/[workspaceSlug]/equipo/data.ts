@@ -1,8 +1,8 @@
 import "server-only"
 
-import { auth, clerkClient } from "@clerk/nextjs/server"
+import { clerkClient } from "@clerk/nextjs/server"
 
-import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import { getWorkspaceCapabilities } from "@/lib/auth/workspace-policy"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 export type WorkspaceTeamData = {
@@ -46,7 +46,6 @@ type WorkspaceRow = {
 export async function getWorkspaceTeamData(
   workspaceSlug: string
 ): Promise<WorkspaceTeamData | null> {
-  const session = await auth()
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -64,6 +63,7 @@ export async function getWorkspaceTeamData(
   }
 
   const workspace = data as WorkspaceRow & { clerk_org_id: string }
+  const capabilities = await getWorkspaceCapabilities(workspace.slug)
   const clerk = await clerkClient()
   const [{ data: memberships }, { data: invitations }] = await Promise.all([
     clerk.organizations.getOrganizationMembershipList({
@@ -84,10 +84,7 @@ export async function getWorkspaceTeamData(
       slug: workspace.slug,
       name: workspace.name,
     },
-    canManageTeam:
-      (await isPlatformAdmin(session.userId)) ||
-      (session.orgSlug === workspace.slug &&
-        getCurrentOrgRole(session) === "org:cafe_admin"),
+    canManageTeam: capabilities.canManageTeam,
     members: memberships.flatMap((membership) => {
       const publicUserData = membership.publicUserData
 
@@ -137,8 +134,4 @@ function roleLabel(role: string) {
   }
 
   return role
-}
-
-function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  return typeof session.orgRole === "string" ? session.orgRole : ""
 }

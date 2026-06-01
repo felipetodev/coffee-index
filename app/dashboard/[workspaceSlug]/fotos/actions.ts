@@ -2,13 +2,11 @@
 
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
-import { auth } from "@clerk/nextjs/server"
 
 import {
-  isPlatformAdmin,
-  requireCurrentUserId,
-} from "@/lib/auth/platform-admin"
-import { canManageWorkspacePhotosRole } from "@/lib/auth/workspace-roles"
+  requireWorkspacePermission,
+  workspacePermissions,
+} from "@/lib/auth/workspace-policy"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 import { cafeMediaBucket } from "./data"
@@ -283,44 +281,17 @@ export async function deleteWorkspacePhotoAction(
 async function requireWorkspacePhotoManager(
   workspaceSlug: string
 ): Promise<WorkspaceAccessContext> {
-  const userId = await requireCurrentUserId()
-  const session = await auth()
-  const platformAdmin = await isPlatformAdmin(userId)
-  const supabase = requireSupabaseAdmin()
-
-  const { data: workspace, error } = await supabase
-    .from("workspaces")
-    .select("id, slug, cafes(id, slug)")
-    .eq("slug", workspaceSlug)
-    .maybeSingle()
-
-  if (error || !workspace) {
-    throw new Error("Workspace no encontrado.")
-  }
-
-  const cafe = firstRelation(workspace.cafes)
-
-  if (!cafe) {
-    throw new Error("Este workspace todavía no tiene un local asociado.")
-  }
-
-  if (!platformAdmin) {
-    const orgRole = getCurrentOrgRole(session)
-
-    if (
-      session.orgSlug !== workspaceSlug ||
-      !canManageWorkspacePhotosRole(orgRole)
-    ) {
-      throw new Error(
-        "No tienes permisos para administrar fotos de este espacio."
-      )
-    }
-  }
+  const context = await requireWorkspacePermission({
+    workspaceSlug,
+    permission: workspacePermissions.mediaManage,
+    unauthorizedMessage:
+      "No tienes permisos para administrar fotos de este espacio.",
+  })
 
   return {
-    cafeId: cafe.id,
-    cafeSlug: cafe.slug,
-    workspaceSlug: workspace.slug,
+    cafeId: context.cafeId,
+    cafeSlug: context.cafeSlug,
+    workspaceSlug: context.workspaceSlug,
   }
 }
 
@@ -457,26 +428,4 @@ function readableError(error: unknown) {
   return error instanceof Error
     ? error.message
     : "No pudimos completar la acción."
-}
-
-function firstRelation<T>(value: T | T[] | null | undefined) {
-  return Array.isArray(value) ? value[0] : value
-}
-
-function getCurrentOrgRole(session: Awaited<ReturnType<typeof auth>>) {
-  const claims = session.sessionClaims as
-    | Record<string, unknown>
-    | null
-    | undefined
-  const claimRole = claims?.org_role
-
-  if (typeof claimRole === "string") {
-    return claimRole
-  }
-
-  const sessionWithRole = session as typeof session & { orgRole?: unknown }
-
-  return typeof sessionWithRole.orgRole === "string"
-    ? sessionWithRole.orgRole
-    : ""
 }

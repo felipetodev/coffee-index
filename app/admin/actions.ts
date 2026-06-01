@@ -236,6 +236,67 @@ export async function deleteAdminEventAction(formData: FormData) {
   revalidatePath(`/eventos/${event.slug}`)
 }
 
+export async function approveAdminEventAction(formData: FormData) {
+  const actorClerkUserId = await requirePlatformAdmin()
+  const eventId = String(formData.get("eventId") ?? "").trim()
+  const supabase = requireSupabaseAdmin()
+
+  if (!eventId) {
+    throw new Error("No eventId provided.")
+  }
+
+  const { data: event, error: eventError } = await supabase
+    .from("events")
+    .select("id, slug, title, status, ends_at, workspaces(cafes(id))")
+    .eq("id", eventId)
+    .maybeSingle()
+
+  if (eventError) {
+    throw new Error(`Failed to load event: ${eventError.message}`)
+  }
+
+  if (!event) {
+    throw new Error("Evento no encontrado.")
+  }
+
+  if (event.status !== "published") {
+    const { error } = await supabase
+      .from("events")
+      .update({
+        status: "published",
+        published_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", eventId)
+
+    if (error) {
+      throw new Error(error.message)
+    }
+  }
+
+  const workspace = firstRelation(event.workspaces)
+  const cafe = firstRelation(workspace?.cafes)
+
+  if (cafe?.id) {
+    await createNotificationsForFavoriteUsers({
+      cafeId: cafe.id,
+      eventId,
+      expiresAt: event.ends_at,
+    })
+  }
+
+  await writeAuditLog(actorClerkUserId, "event.approved", "event", {
+    eventId,
+    slug: event.slug,
+    title: event.title,
+  })
+
+  revalidatePath("/admin/eventos")
+  revalidatePath("/feed")
+  revalidatePath("/feed/explorar")
+  revalidatePath(`/eventos/${event.slug}`)
+}
+
 export async function deleteSubmissionWorkspaceAction(formData: FormData) {
   const actorClerkUserId = await requirePlatformAdmin()
   const submissionId = String(formData.get("submissionId") ?? "").trim()
@@ -627,6 +688,50 @@ async function insertSocialLinks(
   await supabase
     .from("cafe_social_links")
     .insert(createSocialLinkRows(cafeId, payload))
+}
+
+async function createNotificationsForFavoriteUsers({
+  cafeId,
+  eventId,
+  expiresAt,
+}: {
+  cafeId: string
+  eventId: string
+  expiresAt: string
+}) {
+  const supabase = requireSupabaseAdmin()
+  const { data: favorites, error } = await supabase
+    .from("cafe_favorites")
+    .select("clerk_user_id")
+    .eq("cafe_id", cafeId)
+
+  if (error || !favorites?.length) {
+    return
+  }
+
+  const rows = [...new Set(favorites.map((favorite) => favorite.clerk_user_id))]
+    .filter(Boolean)
+    .map((userId) => ({
+      recipient_clerk_user_id: userId,
+      event_id: eventId,
+      expires_at: expiresAt,
+    }))
+
+  if (rows.length === 0) {
+    return
+  }
+
+  const { error: notificationError } = await supabase
+    .from("event_notifications")
+    .upsert(rows, { onConflict: "recipient_clerk_user_id,event_id" })
+
+  if (notificationError) {
+    throw new Error(notificationError.message)
+  }
+}
+
+function firstRelation<T>(value: T | T[] | null | undefined) {
+  return Array.isArray(value) ? value[0] : value
 }
 
 async function writeAuditLog(

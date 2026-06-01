@@ -32,7 +32,7 @@ function ClerkAuthControls() {
       <SignInButton mode="modal">
         <Button
           aria-label="Sign in to your account"
-          className="size-8 h-10 rounded-full shadow-sm"
+          className="size-8 rounded-full shadow-sm"
           size="sm"
           variant="outline"
         >
