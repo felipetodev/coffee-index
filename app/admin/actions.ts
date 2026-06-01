@@ -119,7 +119,7 @@ export async function approveSubmissionAction(formData: FormData) {
         workspace_id: workspace.id,
         clerk_org_id: clerkOrgId,
         clerk_user_id: submission.requester_clerk_user_id,
-        role: "org:admin", // previous "org:cafe_owner" failed with 403, does not exist in Clerk roles.
+        role: "org:cafe_admin",
       },
       { onConflict: "workspace_id,clerk_user_id" }
     ),
@@ -340,7 +340,7 @@ export async function approveClaimAction(formData: FormData) {
   await upsertCafeOrganizationMembership({
     clerkOrgId,
     clerkUserId: claim.requester_clerk_user_id,
-    role: "org:admin", // previous "org:cafe_owner" failed with 403, does not exist in Clerk roles.
+    role: "org:cafe_admin",
   })
 
   await Promise.all([
@@ -359,7 +359,7 @@ export async function approveClaimAction(formData: FormData) {
         workspace_id: workspace.id,
         clerk_org_id: clerkOrgId,
         clerk_user_id: claim.requester_clerk_user_id,
-        role: "org:admin", // previous "org:cafe_owner" failed with 403, does not exist in Clerk roles.
+        role: "org:cafe_admin",
       },
       { onConflict: "workspace_id,clerk_user_id" }
     ),

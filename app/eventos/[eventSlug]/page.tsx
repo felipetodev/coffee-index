@@ -20,6 +20,7 @@ import { Separator } from "@/components/ui/separator"
 import {
   getPublishedEventBySlug,
   viewerCanManageEvent,
+  viewerCanReplyAsWorkspace,
 } from "@/lib/data/events"
 import { siteConfig } from "@/lib/seo"
 
@@ -64,9 +65,12 @@ export default async function EventPage({ params }: EventPageProps) {
   }
 
   const { userId } = await auth()
-  const canManage = userId
-    ? await viewerCanManageEvent(event.id, userId)
-    : false
+  const [canModerateComments, canReplyAsWorkspace] = userId
+    ? await Promise.all([
+        viewerCanManageEvent(event.id, userId),
+        viewerCanReplyAsWorkspace(event.id, userId),
+      ])
+    : [false, false]
 
   return (
     <main className="min-h-svh bg-background">
@@ -121,7 +125,8 @@ export default async function EventPage({ params }: EventPageProps) {
             </Card>
 
             <EventComments
-              canManage={canManage}
+              canModerateComments={canModerateComments}
+              canReplyAsWorkspace={canReplyAsWorkspace}
               cafeName={event.cafeName}
               comments={event.comments}
               eventId={event.id}

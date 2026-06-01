@@ -1,5 +1,6 @@
 import "server-only"
 
+import { isPlatformAdmin } from "@/lib/auth/platform-admin"
 import { logSupabaseError } from "@/lib/supabase/errors"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 import type {
@@ -76,6 +77,10 @@ export async function getAdminClaimRequests(): Promise<
 export async function getUserWorkspaces(
   clerkUserId: string
 ): Promise<WorkspaceViewModel[]> {
+  if (await isPlatformAdmin(clerkUserId)) {
+    return getPlatformAdminWorkspaces()
+  }
+
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
@@ -108,6 +113,33 @@ export async function getUserWorkspaces(
       status: workspace.status,
       verificationStatus: workspace.verification_status,
     }))
+}
+
+async function getPlatformAdminWorkspaces(): Promise<WorkspaceViewModel[]> {
+  const supabase = createSupabaseAdminClient()
+
+  if (!supabase) {
+    return []
+  }
+
+  const { data, error } = await supabase
+    .from("workspaces")
+    .select("id, clerk_org_id, slug, name, status, verification_status")
+    .order("created_at", { ascending: false })
+
+  if (error || !data) {
+    logSupabaseError("getPlatformAdminWorkspaces", error)
+    handleAdminDataError("Could not load platform workspaces", error)
+  }
+
+  return data.map((workspace) => ({
+    id: workspace.id,
+    clerkOrgId: workspace.clerk_org_id,
+    slug: workspace.slug,
+    name: workspace.name,
+    status: workspace.status,
+    verificationStatus: workspace.verification_status,
+  }))
 }
 
 function firstRelation<T>(value: T | T[] | null | undefined) {

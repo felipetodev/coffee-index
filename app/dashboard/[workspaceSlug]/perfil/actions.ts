@@ -8,6 +8,7 @@ import {
   isPlatformAdmin,
   requireCurrentUserId,
 } from "@/lib/auth/platform-admin"
+import { canManageWorkspaceProfileRole } from "@/lib/auth/workspace-roles"
 import { slugify } from "@/lib/slug"
 import {
   normalizeSocialHandle,
@@ -40,10 +41,6 @@ const profileSchema = z.object({
   x: z.string().trim().optional(),
   otherSocial: z.string().trim().optional(),
 })
-
-// Clerk Dashboard currently only has Admin and Member. Add org:cafe_admin and
-// org:cafe_owner here once those roles are provisioned in Clerk.
-const profileManagerRoles = new Set(["org:admin"])
 
 export async function updateWorkspaceProfileAction(
   _previousState: WorkspaceProfileActionState,
@@ -145,7 +142,7 @@ async function requireWorkspaceProfileManager(
 
     if (
       session.orgSlug !== workspaceSlug ||
-      !profileManagerRoles.has(orgRole)
+      !canManageWorkspaceProfileRole(orgRole)
     ) {
       throw new Error("No tienes permisos para editar este perfil.")
     }

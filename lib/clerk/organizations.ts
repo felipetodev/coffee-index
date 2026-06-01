@@ -40,7 +40,7 @@ export async function createCafeOrganization(input: {
   await upsertCafeOrganizationMembership({
     clerkOrgId: organization.id,
     clerkUserId: input.creatorClerkUserId,
-    role: "org:cafe_owner",
+    role: "org:cafe_admin",
   })
 
   return organization.id
@@ -64,27 +64,11 @@ export async function upsertCafeOrganizationMembership(input: {
       role: input.role,
     })
   } catch {
-    try {
-      await clerk.organizations.createOrganizationMembership({
-        organizationId: input.clerkOrgId,
-        userId: input.clerkUserId,
-        role: "org:admin",
-      })
-    } catch {
-      try {
-        await clerk.organizations.updateOrganizationMembership({
-          organizationId: input.clerkOrgId,
-          userId: input.clerkUserId,
-          role: input.role,
-        })
-      } catch {
-        await clerk.organizations.updateOrganizationMembership({
-          organizationId: input.clerkOrgId,
-          userId: input.clerkUserId,
-          role: "org:admin",
-        })
-      }
-    }
+    await clerk.organizations.updateOrganizationMembership({
+      organizationId: input.clerkOrgId,
+      userId: input.clerkUserId,
+      role: input.role,
+    })
   }
 }
 

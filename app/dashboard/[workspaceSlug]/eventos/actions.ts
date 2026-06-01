@@ -9,7 +9,13 @@ import {
   isPlatformAdmin,
   requireCurrentUserId,
 } from "@/lib/auth/platform-admin"
-import { eventMediaBucket, isWorkspaceManagerRole } from "@/lib/data/events"
+import {
+  canCreateWorkspaceEventRole,
+  canEditWorkspaceEventRole,
+  canManageWorkspaceEventRole,
+  canPublishWorkspaceEventRole,
+} from "@/lib/auth/workspace-roles"
+import { eventMediaBucket } from "@/lib/data/events"
 import { slugify } from "@/lib/slug"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
@@ -79,7 +85,7 @@ export async function createWorkspaceEventAction(
       return { error: "La fecha de termino debe ser posterior al inicio." }
     }
 
-    const context = await requireWorkspaceEventManager(values.workspaceSlug)
+    const context = await requireWorkspaceEventCreator(values.workspaceSlug)
     const supabase = requireSupabaseAdmin()
     const files = formData
       .getAll("photos")
@@ -210,7 +216,7 @@ export async function updateWorkspaceEventAction(
       return { error: "La fecha de termino debe ser posterior al inicio." }
     }
 
-    const context = await requireEventManagerByEventId(eventId)
+    const context = await requireEventEditorByEventId(eventId)
     const tags = uniqueList(formData.getAll("tags"))
     const { data: current } = await requireSupabaseAdmin()
       .from("events")
@@ -282,8 +288,89 @@ export async function deleteWorkspaceEventAction(
   }
 }
 
+export async function approveWorkspaceEventAction(
+  _previousState: EventActionState,
+  formData: FormData
+): Promise<EventActionState> {
+  try {
+    const eventId = requireFormValue(formData, "eventId")
+    const context = await requireEventManagerByEventId(eventId)
+    const supabase = requireSupabaseAdmin()
+    const { data: current, error: currentError } = await supabase
+      .from("events")
+      .select("slug, status, ends_at")
+      .eq("id", eventId)
+      .maybeSingle()
+
+    if (currentError || !current) {
+      throw new Error("Evento no encontrado.")
+    }
+
+    if (current.status === "published") {
+      return { success: "El evento ya estaba publicado." }
+    }
+
+    const { error } = await supabase
+      .from("events")
+      .update({
+        status: "published",
+        published_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", eventId)
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    await createNotificationsForFavoriteUsers({
+      cafeId: context.cafeId,
+      eventId,
+      expiresAt: current.ends_at,
+    })
+
+    revalidateEventPaths(context, current.slug)
+
+    return { success: "Evento publicado." }
+  } catch (error) {
+    return { error: readableError(error) }
+  }
+}
+
 async function requireWorkspaceEventManager(
   workspaceSlug: string
+): Promise<WorkspaceEventContext> {
+  return requireWorkspaceEventAccess(
+    workspaceSlug,
+    canManageWorkspaceEventRole,
+    "No tienes permisos para administrar eventos."
+  )
+}
+
+async function requireWorkspaceEventEditor(
+  workspaceSlug: string
+): Promise<WorkspaceEventContext> {
+  return requireWorkspaceEventAccess(
+    workspaceSlug,
+    canEditWorkspaceEventRole,
+    "No tienes permisos para editar eventos."
+  )
+}
+
+async function requireWorkspaceEventCreator(
+  workspaceSlug: string
+): Promise<WorkspaceEventContext> {
+  return requireWorkspaceEventAccess(
+    workspaceSlug,
+    canCreateWorkspaceEventRole,
+    "No tienes permisos para crear eventos."
+  )
+}
+
+async function requireWorkspaceEventAccess(
+  workspaceSlug: string,
+  canAccessRole: (role: string) => boolean,
+  unauthorizedMessage: string
 ): Promise<WorkspaceEventContext> {
   const userId = await requireCurrentUserId()
   const session = await auth()
@@ -308,8 +395,8 @@ async function requireWorkspaceEventManager(
   if (!platformAdmin) {
     const orgRole = getCurrentOrgRole(session)
 
-    if (session.orgSlug !== workspaceSlug || !isWorkspaceManagerRole(orgRole)) {
-      throw new Error("No tienes permisos para administrar eventos.")
+    if (session.orgSlug !== workspaceSlug || !canAccessRole(orgRole)) {
+      throw new Error(unauthorizedMessage)
     }
   }
 
@@ -320,14 +407,25 @@ async function requireWorkspaceEventManager(
     cafeSlug: cafe.slug,
     canPublish:
       platformAdmin ||
-      new Set(["org:admin", "org:cafe_owner", "org:cafe_admin"]).has(
-        getCurrentOrgRole(session)
-      ),
+      canPublishWorkspaceEventRole(getCurrentOrgRole(session)),
   }
 }
 
 async function requireEventManagerByEventId(
   eventId: string
+): Promise<WorkspaceEventContext> {
+  return requireEventAccessByEventId(eventId, requireWorkspaceEventManager)
+}
+
+async function requireEventEditorByEventId(
+  eventId: string
+): Promise<WorkspaceEventContext> {
+  return requireEventAccessByEventId(eventId, requireWorkspaceEventEditor)
+}
+
+async function requireEventAccessByEventId(
+  eventId: string,
+  requireAccess: (workspaceSlug: string) => Promise<WorkspaceEventContext>
 ): Promise<WorkspaceEventContext> {
   const supabase = requireSupabaseAdmin()
   const { data, error } = await supabase
@@ -346,7 +444,7 @@ async function requireEventManagerByEventId(
     throw new Error("No pudimos validar el workspace del evento.")
   }
 
-  return requireWorkspaceEventManager(workspace.slug)
+  return requireAccess(workspace.slug)
 }
 
 async function uniqueEventSlug(title: string, eventId: string) {

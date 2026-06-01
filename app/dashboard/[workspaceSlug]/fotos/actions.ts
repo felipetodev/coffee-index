@@ -8,6 +8,7 @@ import {
   isPlatformAdmin,
   requireCurrentUserId,
 } from "@/lib/auth/platform-admin"
+import { canManageWorkspacePhotosRole } from "@/lib/auth/workspace-roles"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 import { cafeMediaBucket } from "./data"
@@ -53,10 +54,6 @@ const allowedImageTypes = new Map([
   ["image/png", "png"],
   ["image/webp", "webp"],
 ])
-// Clerk Dashboard currently only has Admin and Member. Add org:cafe_admin and
-// org:cafe_owner here once those roles are provisioned in Clerk.
-const photoManagerRoles = new Set(["org:admin"])
-
 export async function uploadWorkspacePhotosAction(
   _previousState: PhotoActionState,
   formData: FormData
@@ -310,7 +307,10 @@ async function requireWorkspacePhotoManager(
   if (!platformAdmin) {
     const orgRole = getCurrentOrgRole(session)
 
-    if (session.orgSlug !== workspaceSlug || !photoManagerRoles.has(orgRole)) {
+    if (
+      session.orgSlug !== workspaceSlug ||
+      !canManageWorkspacePhotosRole(orgRole)
+    ) {
       throw new Error(
         "No tienes permisos para administrar fotos de este espacio."
       )

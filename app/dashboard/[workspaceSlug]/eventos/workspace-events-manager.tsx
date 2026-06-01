@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   CalendarPlusIcon,
+  CheckCircle2Icon,
   ExternalLinkIcon,
   ImageIcon,
   Trash2Icon,
@@ -12,6 +13,7 @@ import {
 import { toast } from "sonner"
 
 import {
+  approveWorkspaceEventAction,
   createWorkspaceEventAction,
   deleteWorkspaceEventAction,
   updateWorkspaceEventAction,
@@ -33,10 +35,14 @@ const maxImages = 3
 const maxImageSizeBytes = 5 * 1024 * 1024
 
 export function WorkspaceEventsManager({
+  canDeleteEvents,
+  canPublishEvents,
   cafeName,
   workspaceSlug,
   events,
 }: {
+  canDeleteEvents: boolean
+  canPublishEvents: boolean
   cafeName: string
   workspaceSlug: string
   events: EventViewModel[]
@@ -166,7 +172,12 @@ export function WorkspaceEventsManager({
           </Card>
         ) : (
           events.map((event) => (
-            <WorkspaceEventRow event={event} key={event.id} />
+            <WorkspaceEventRow
+              canDeleteEvents={canDeleteEvents}
+              canPublishEvents={canPublishEvents}
+              event={event}
+              key={event.id}
+            />
           ))
         )}
       </div>
@@ -174,13 +185,26 @@ export function WorkspaceEventsManager({
   )
 }
 
-function WorkspaceEventRow({ event }: { event: EventViewModel }) {
-  const [state, action, isPending] = useActionState(
+function WorkspaceEventRow({
+  canDeleteEvents,
+  canPublishEvents,
+  event,
+}: {
+  canDeleteEvents: boolean
+  canPublishEvents: boolean
+  event: EventViewModel
+}) {
+  const [deleteState, deleteAction, isDeletePending] = useActionState(
     deleteWorkspaceEventAction,
     initialState
   )
+  const [approveState, approveAction, isApprovePending] = useActionState(
+    approveWorkspaceEventAction,
+    initialState
+  )
 
-  useToastFromState(state)
+  useToastFromState(deleteState)
+  useToastFromState(approveState)
 
   return (
     <Card className="rounded-lg">
@@ -226,18 +250,34 @@ function WorkspaceEventRow({ event }: { event: EventViewModel }) {
             Ver
             <ExternalLinkIcon data-icon="inline-end" />
           </Button>
-          <form action={action}>
-            <input name="eventId" type="hidden" value={event.id} />
-            <Button
-              disabled={isPending}
-              size="sm"
-              type="submit"
-              variant="destructive"
-            >
-              <Trash2Icon data-icon="inline-start" />
-              Eliminar
-            </Button>
-          </form>
+          {canPublishEvents && event.status === "pending_review" ? (
+            <form action={approveAction}>
+              <input name="eventId" type="hidden" value={event.id} />
+              <Button
+                disabled={isApprovePending}
+                size="sm"
+                type="submit"
+                variant="default"
+              >
+                <CheckCircle2Icon data-icon="inline-start" />
+                {isApprovePending ? "Publicando..." : "Aprobar"}
+              </Button>
+            </form>
+          ) : null}
+          {canDeleteEvents ? (
+            <form action={deleteAction}>
+              <input name="eventId" type="hidden" value={event.id} />
+              <Button
+                disabled={isDeletePending}
+                size="sm"
+                type="submit"
+                variant="destructive"
+              >
+                <Trash2Icon data-icon="inline-start" />
+                Eliminar
+              </Button>
+            </form>
+          ) : null}
         </div>
         <details className="md:col-span-3">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">

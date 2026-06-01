@@ -3,6 +3,10 @@ import "server-only"
 import { auth } from "@clerk/nextjs/server"
 
 import { isPlatformAdmin } from "@/lib/auth/platform-admin"
+import {
+  canManageWorkspaceEventRole,
+  canReplyAsWorkspaceRole,
+} from "@/lib/auth/workspace-roles"
 import { logSupabaseError } from "@/lib/supabase/errors"
 import {
   createPublicSupabaseClient,
@@ -495,6 +499,21 @@ export async function getActiveEventNotifications(
 }
 
 export async function viewerCanManageEvent(eventId: string, userId: string) {
+  return viewerHasEventRoleAccess(eventId, userId, canManageWorkspaceEventRole)
+}
+
+export async function viewerCanReplyAsWorkspace(
+  eventId: string,
+  userId: string
+) {
+  return viewerHasEventRoleAccess(eventId, userId, canReplyAsWorkspaceRole)
+}
+
+async function viewerHasEventRoleAccess(
+  eventId: string,
+  userId: string,
+  canAccessRole: (role: string) => boolean
+) {
   const platformAdmin = await isPlatformAdmin(userId)
 
   if (platformAdmin) {
@@ -520,18 +539,8 @@ export async function viewerCanManageEvent(eventId: string, userId: string) {
 
   return (
     workspace?.slug === session.orgSlug &&
-    isWorkspaceManagerRole(getCurrentOrgRole(session))
+    canAccessRole(getCurrentOrgRole(session))
   )
-}
-
-export function isWorkspaceManagerRole(role: string) {
-  return new Set([
-    "org:admin",
-    "org:cafe_owner",
-    "org:cafe_admin",
-    "org:cafe_events:create",
-    "org:cafe_events:approve",
-  ]).has(role)
 }
 
 async function getFavoriteCafeIds(userId: string) {
