@@ -17,6 +17,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 1,
     },
+    {
+      url: `${siteUrl}/terminos-y-condiciones`,
+      lastModified: new Date("2026-06-01"),
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: `${siteUrl}/privacidad`,
+      lastModified: new Date("2026-06-01"),
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
     ...cafes.map((cafe) => ({
       url: `${siteUrl}/cafeterias/${cafe.slug}`,
       lastModified: new Date("2026-05-23"),
