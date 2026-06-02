@@ -13,36 +13,6 @@ Use the existing UI conventions: App Router, shadcn-style components in `compone
 - Supabase is used for Postgres, Storage, RLS, submissions, claims, events, audit logs, and admin data.
 - Clerk webhooks sync users, organizations, and memberships into Supabase.
 
-## Important Files
-
-- `app/page.tsx`: public catalog, now backed by `getPublishedCafes()`.
-- `app/cafeterias/[slug]/page.tsx`: public cafe detail, verified badge, claim CTA.
-- `components/cafe-catalog.tsx`: catalog UI, add-local CTA, auth controls, verified badges.
-- `components/auth-provider.tsx`: wraps Clerk only when public Clerk env exists.
-- `components/auth-controls.tsx`: sign-in/user/org UI.
-- `proxy.ts`: Clerk route protection and public webhook exemption.
-- `lib/data/cafes.ts`: public cafe data access from Supabase.
-- `lib/data/admin.ts`: admin/workspace data reads.
-- `lib/data/duplicate-cafes.ts`: duplicate checks for cafe submissions.
-- `lib/data/events.ts`: event data access with public and authenticated patterns.
-- `lib/data/reviews.ts`: review and favorite data access with public and authenticated patterns.
-- `lib/clerk/organizations.ts`: Clerk organization creation/deletion and membership role upserts.
-- `lib/supabase/server.ts`: public, token, authenticated, and admin Supabase clients.
-- `lib/supabase/errors.ts`: Supabase error logging with TODO for observability platform.
-- `lib/auth/platform-admin.ts`: platform admin checks.
-- `app/api/webhooks/clerk/route.ts`: verified Clerk webhook handler.
-- `app/api/notifications/telegram/route.ts`: internal Telegram alert endpoint for server-side error notifications.
-- `app/anade-tu-local/page.tsx`: authenticated submission form.
-- `app/anade-tu-local/actions.ts`: creates `cafe_submissions`.
-- `app/claim/[workspaceId]/page.tsx`: claim request form.
-- `app/admin/actions.ts`: approve/reject submissions and claims.
-- `app/admin/*`: initial platform admin screens.
-- `app/dashboard/*`: initial workspace shell.
-- `supabase/migrations/0001_workspaces_cafes.sql`: schema, enums, indexes, RLS, storage buckets.
-- `supabase/migrations/0011_workspace_events_feed.sql`: event feed, media, tags, comments, notifications, and related RLS.
-- `supabase/migrations/0012_security_hardening.sql`: minimal anon/authenticated grants and fixed `current_clerk_user_id()` search path.
-- `.env.example`: required environment variables.
-
 ## Data Model Summary
 
 Supabase tables include:
@@ -149,32 +119,8 @@ TODO security/performance follow-ups:
 - Replace admin-side public author profile lookups with a deliberately minimal public profile view/table, or denormalized author display fields on reviews/comments.
 - Add a catalog index for published cafe sorting, such as `cafes(name) where status = 'published'` or `(status, name)`, if the public catalog grows.
 
-## Verification Commands
-
-Run these before handing off changes:
-
-```bash
-pnpm typecheck
-pnpm lint
-pnpm build
-```
-
-Notes:
-
-- `pnpm build` may need network access because `next/font/google` fetches Geist fonts.
-- Dev server:
-
-```bash
-pnpm dev
-```
-
 ## Workflow Notes
 
-- Use `apply_patch` for manual edits.
-- Prefer `rg` for searches.
-- Keep `CafeViewModel` stable so UI components do not depend on raw Supabase rows.
-- When adding Supabase tables, add indexes for common filters/joins and partial indexes for status-heavy queries.
+- All of pnpm format, pnpm check, and pnpm build must pass before considering tasks completed.
 - When adding client UI, avoid importing server-only helpers.
-- Public pages require Supabase env vars to display cafe data; there is no static fallback.
-- Generated code must conform to this repo’s ESLint and Prettier setup. After edits, run `pnpm format` and verify with `pnpm check`.
 - **Supabase migrations must use sequential numbering.** The CLI default (`supabase migration new`) generates a timestamped filename (e.g. `20260529030220_name.sql`). Before committing, rename it to the next sequential number (e.g. `0011_name.sql`) to match the existing convention in `supabase/migrations/`.

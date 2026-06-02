@@ -2,9 +2,13 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
 
 const isPublicRoute = createRouteMatcher([
   "/",
+  "/feed(.*)",
+  "/eventos(.*)",
   "/cafeterias(.*)",
   "/claim(.*)",
   "/anade-tu-local",
+  "/privacidad",
+  "/terminos-y-condiciones",
   "/api/webhooks(.*)",
   "/sign-in(.*)",
   "/sign-up(.*)",

@@ -226,6 +226,30 @@ export function CafeCatalog({
           ))}
         </section>
       </main>
+
+      <footer className="border-t bg-background">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+          <span>© 2026 The Coffee Index</span>
+          <span aria-hidden="true">·</span>
+          <Link className="hover:text-foreground" href="/privacidad">
+            Privacidad
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            className="hover:text-foreground"
+            href="/terminos-y-condiciones"
+          >
+            Términos
+          </Link>
+          <span aria-hidden="true">·</span>
+          <a
+            className="hover:text-foreground"
+            href="mailto:contactme@felipetodev.com"
+          >
+            Contacto
+          </a>
+        </div>
+      </footer>
     </div>
   )
 }

@@ -59,14 +59,14 @@ export function WorkspaceProfileForm({ data }: { data: WorkspaceProfileData }) {
             <Field
               defaultValue={data.cafe.name}
               disabled
-              helpText="Para cambiar el nombre, contacta al Platform Admin."
+              helpText="Para cambiar el nombre, contacta a soporte."
               label="Nombre del local"
               name="lockedName"
             />
             <Field
               defaultValue={data.cafe.instagram}
               disabled
-              helpText="Para cambiar Instagram, contacta al Platform Admin."
+              helpText="Para cambiar Instagram, contacta a soporte."
               label="Instagram"
               name="lockedInstagram"
             />
