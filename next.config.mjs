@@ -21,6 +21,10 @@ const nextConfig = {
         hostname: "img.clerk.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "adventurous-opossum-185.convex.cloud",
+      },
     ],
   },
 }
