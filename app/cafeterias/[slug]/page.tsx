@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { headers } from "next/headers"
+import { userAgent } from "next/server"
 import {
   ArrowLeftIcon,
   BadgeCheckIcon,
@@ -26,6 +28,7 @@ import { getPublishedCafeBySlug, getPublishedCafes } from "@/lib/data/cafes"
 import { instagramUrl } from "@/lib/social-links"
 import { googleMapsUrl } from "@/lib/utils"
 import { getActiveEventsForCafe } from "@/lib/data/events"
+import { getCafeInstagramPosts } from "@/lib/data/instagram"
 import { getViewerCafeState, getVisibleCafeReviews } from "@/lib/data/reviews"
 import { getPublicCafeAchievements } from "@/lib/data/achievements"
 import {
@@ -97,19 +100,32 @@ export async function generateMetadata({
   }
 }
 
+const isMobileUserAgent = async () => {
+  const { device } = userAgent({ headers: await headers() })
+  return typeof device?.type === "string" && device.type !== "desktop"
+}
+
 export default async function CafePage({ params }: CafePageProps) {
   const { slug } = await params
   const cafe = await getPublishedCafeBySlug(slug)
+  const isMobile = await isMobileUserAgent()
 
   if (!cafe) {
     notFound()
   }
-  const [visibleReviews, viewerState, activeEvents, achievements] = cafe.id
+  const [
+    visibleReviews,
+    viewerState,
+    activeEvents,
+    achievements,
+    instagramPosts,
+  ] = cafe.id
     ? await Promise.all([
         getVisibleCafeReviews(cafe.id),
         getViewerCafeState(cafe.id),
         getActiveEventsForCafe(cafe.id, cafe.workspaceId),
         getPublicCafeAchievements(cafe.id),
+        getCafeInstagramPosts(cafe.instagram),
       ])
     : [
         [],
@@ -120,6 +136,7 @@ export default async function CafePage({ params }: CafePageProps) {
           canSubmitReview: false,
           nextReviewAt: null,
         },
+        [],
         [],
         [],
       ]
@@ -239,12 +256,16 @@ export default async function CafePage({ params }: CafePageProps) {
               showAllPhotosCta
               loadImageEager
             />
-            <CafeEngagement
-              approvedReviews={visibleReviews}
-              cafeId={cafe.id}
-              cafeSlug={cafe.slug}
-              viewerState={viewerState}
-            />
+            {isMobile ? null : (
+              <CafeEngagement
+                approvedReviews={visibleReviews}
+                cafeId={cafe.id}
+                cafeSlug={cafe.slug}
+                cafeInstagram={cafe.instagram}
+                instagramPosts={instagramPosts}
+                viewerState={viewerState}
+              />
+            )}
           </div>
 
           <Card className="rounded-lg lg:sticky lg:top-6">
@@ -392,14 +413,17 @@ export default async function CafePage({ params }: CafePageProps) {
               </div>
             </CardContent>
           </Card>
-          {/* refact this later for better mobile layout */}
-          <CafeEngagement
-            approvedReviews={visibleReviews}
-            cafeId={cafe.id}
-            cafeSlug={cafe.slug}
-            viewerState={viewerState}
-            isMobile
-          />
+          {isMobile ? (
+            <CafeEngagement
+              approvedReviews={visibleReviews}
+              cafeId={cafe.id}
+              cafeSlug={cafe.slug}
+              cafeInstagram={cafe.instagram}
+              instagramPosts={instagramPosts}
+              viewerState={viewerState}
+              isMobile={isMobile}
+            />
+          ) : null}
         </section>
       </div>
     </main>
