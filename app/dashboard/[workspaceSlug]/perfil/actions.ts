@@ -13,6 +13,7 @@ import {
   socialHandle,
   socialUrl,
 } from "@/lib/social-links"
+import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 export type WorkspaceProfileActionState = {
@@ -103,6 +104,7 @@ export async function updateWorkspaceProfileAction(
       replaceTags(context.cafeId, tags),
     ])
 
+    await evaluateCafeAchievements(context.cafeId)
     revalidateProfilePaths(context)
 
     return { success: "Perfil actualizado." }

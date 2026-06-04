@@ -12,6 +12,7 @@ import {
   type WorkspaceAccessContext,
   type WorkspacePermission,
 } from "@/lib/auth/workspace-policy"
+import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { eventMediaBucket } from "@/lib/data/events"
 import { slugify } from "@/lib/slug"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
@@ -154,6 +155,7 @@ export async function createWorkspaceEventAction(
           eventId,
           expiresAt: endsAt.toISOString(),
         })
+        await evaluateCafeAchievements(context.cafeId)
       }
     } catch (error) {
       await supabase.from("events").delete().eq("id", eventId)
@@ -319,6 +321,7 @@ export async function approveWorkspaceEventAction(
       eventId,
       expiresAt: current.ends_at,
     })
+    await evaluateCafeAchievements(context.cafeId)
 
     revalidateEventPaths(context, current.slug)
 

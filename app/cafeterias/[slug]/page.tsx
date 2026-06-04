@@ -12,8 +12,10 @@ import {
   VerifiedIcon,
 } from "lucide-react"
 
+import { CafeAchievements } from "@/components/cafe-achievements"
 import { CafeGallery } from "@/components/cafe-gallery"
 import { CafeMap } from "@/components/cafe-map"
+import { CafeProfileVisitTracker } from "@/components/cafe-profile-visit-tracker"
 import { CafeEngagement } from "@/app/cafeterias/[slug]/cafe-engagement"
 import { FavoriteButton } from "@/components/favorite-button"
 import { Badge } from "@/components/ui/badge"
@@ -25,6 +27,7 @@ import { instagramUrl } from "@/lib/social-links"
 import { googleMapsUrl } from "@/lib/utils"
 import { getActiveEventsForCafe } from "@/lib/data/events"
 import { getViewerCafeState, getVisibleCafeReviews } from "@/lib/data/reviews"
+import { getPublicCafeAchievements } from "@/lib/data/achievements"
 import {
   cafeImageUrl,
   cafePath,
@@ -101,11 +104,12 @@ export default async function CafePage({ params }: CafePageProps) {
   if (!cafe) {
     notFound()
   }
-  const [visibleReviews, viewerState, activeEvents] = cafe.id
+  const [visibleReviews, viewerState, activeEvents, achievements] = cafe.id
     ? await Promise.all([
         getVisibleCafeReviews(cafe.id),
         getViewerCafeState(cafe.id),
         getActiveEventsForCafe(cafe.id, cafe.workspaceId),
+        getPublicCafeAchievements(cafe.id),
       ])
     : [
         [],
@@ -117,6 +121,7 @@ export default async function CafePage({ params }: CafePageProps) {
           nextReviewAt: null,
         },
         [],
+        [],
       ]
   const website = cafe.socialLinks?.find((link) => link.platform === "website")
   const hoursText = cafe.hoursText?.trim()
@@ -126,6 +131,7 @@ export default async function CafePage({ params }: CafePageProps) {
     : false
   return (
     <main className="min-h-svh bg-background">
+      <CafeProfileVisitTracker cafeId={cafe.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -246,6 +252,8 @@ export default async function CafePage({ params }: CafePageProps) {
               <CardTitle>Datos prácticos</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
+              <CafeAchievements achievements={achievements} />
+              {achievements.length > 0 ? <Separator /> : null}
               <div>
                 <p className="text-sm font-medium">Ideal para</p>
                 <div className="mt-2 flex flex-wrap gap-2">

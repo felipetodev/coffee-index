@@ -7,6 +7,7 @@ import {
   requireWorkspacePermission,
   workspacePermissions,
 } from "@/lib/auth/workspace-policy"
+import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 import { cafeMediaBucket } from "./data"
@@ -127,6 +128,7 @@ export async function uploadWorkspacePhotosAction(
       throw error
     }
 
+    await evaluateCafeAchievements(context.cafeId)
     revalidatePhotoPaths(context)
 
     return { success: "Fotos subidas y publicadas." }
