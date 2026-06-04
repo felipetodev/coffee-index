@@ -56,7 +56,7 @@ Cafe achievements are public, immutable milestones shown on `/cafeterias/[slug]`
 - Repeatable achievements use one visible badge with `x2`/`x3`, not duplicated badge rows. Current leveled achievements are `community_favorite` and `local_discovery`.
 - Public reads of achievements must only show achievements for published cafes. Writes/evaluation must stay server-side with service role and Clerk-derived context where relevant.
 - `cafe_profile_visits` stores deduplicated profile visits by `cafe_id + visitor_key`. It is intentionally not publicly readable/writable; only server-side code should insert into it.
-- Guest visitors use the persistent `coffee_index_visitor_id` cookie. The cookie is set in `proxy.ts` for cafe profile routes and should not be rotated unless the user clears site data.
+- Guest visitors use the persistent signed `coffee_index_visitor_id` cookie. The cookie is set in `proxy.ts` for cafe profile routes and should not be rotated unless the user clears site data or the signature is missing/invalid. Anonymous profile visits must validate the server-issued signature before inserting into `cafe_profile_visits`.
 - Do not use raw IP addresses or browser fingerprinting for achievements/visit tracking.
 - Use `public/achievements-sprite.png` for achievement icons. It is an exact 4x2 grid; render badges as 64x64 circular crops and keep the sprite math in `components/cafe-achievements.tsx`.
 - After adding or changing achievement DB tables, keep sequential migration numbering and apply with `npx supabase db push --linked` only after confirming the dry run targets the intended linked project.

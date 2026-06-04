@@ -4,7 +4,10 @@ import { NextResponse } from "next/server"
 
 import { recordCafeProfileVisit } from "@/lib/data/achievements"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
-import { visitorCookieName } from "@/lib/visitor-cookie"
+import {
+  getVerifiedGuestVisitorId,
+  visitorCookieName,
+} from "@/lib/visitor-cookie"
 
 type VisitRouteProps = {
   params: Promise<{
@@ -15,9 +18,14 @@ type VisitRouteProps = {
 export async function POST(_request: Request, { params }: VisitRouteProps) {
   const { cafeId } = await params
   const cookieStore = await cookies()
-  const guestVisitorId = cookieStore.get(visitorCookieName)?.value
+  const guestVisitorId = await getVerifiedGuestVisitorId(
+    cookieStore.get(visitorCookieName)?.value
+  )
 
-  const awarded = await recordCafeProfileVisit({ cafeId, guestVisitorId })
+  const awarded = await recordCafeProfileVisit({
+    cafeId,
+    guestVisitorId: guestVisitorId ?? undefined,
+  })
 
   if (awarded) {
     const cafeSlug = await getCafeSlug(cafeId)

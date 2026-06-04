@@ -1,7 +1,12 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 
-import { visitorCookieMaxAge, visitorCookieName } from "@/lib/visitor-cookie"
+import {
+  createSignedVisitorCookieValue,
+  getVerifiedGuestVisitorId,
+  visitorCookieMaxAge,
+  visitorCookieName,
+} from "@/lib/visitor-cookie"
 
 const isPublicRoute = createRouteMatcher([
   "/",
@@ -25,10 +30,24 @@ export default clerkMiddleware(async (auth, req) => {
     await auth.protect()
   }
 
-  if (isCafeProfileRoute(req) && !req.cookies.has(visitorCookieName)) {
+  if (isCafeProfileRoute(req)) {
+    const currentVisitorCookie = req.cookies.get(visitorCookieName)?.value
+    const currentVisitorId =
+      await getVerifiedGuestVisitorId(currentVisitorCookie)
+
+    if (currentVisitorId) {
+      return
+    }
+
+    const visitorCookieValue = await createSignedVisitorCookieValue()
+
+    if (!visitorCookieValue) {
+      return
+    }
+
     const response = NextResponse.next()
 
-    response.cookies.set(visitorCookieName, crypto.randomUUID(), {
+    response.cookies.set(visitorCookieName, visitorCookieValue, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
