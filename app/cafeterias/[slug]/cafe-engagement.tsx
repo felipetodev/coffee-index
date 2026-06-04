@@ -1,10 +1,17 @@
 "use client"
 
-import { useActionState, useEffect, useState } from "react"
+import { useActionState, useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { SendIcon, StarIcon, TrashIcon } from "lucide-react"
+import {
+  ExternalLinkIcon,
+  PauseIcon,
+  PlayIcon,
+  SendIcon,
+  StarIcon,
+  TrashIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -24,7 +31,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel"
+import type { InstagramPost } from "@/lib/data/instagram"
 import type { CafeReviewViewModel, ViewerCafeState } from "@/lib/data/reviews"
+import { instagramUrl } from "@/lib/social-links"
 import { cn } from "@/lib/utils"
 
 const reviewInitialState: ReviewActionState = {}
@@ -34,14 +50,18 @@ const maxPhotoSizeBytes = 5 * 1024 * 1024 // 5 MB
 
 export function CafeEngagement({
   approvedReviews,
+  cafeInstagram,
   cafeId,
   cafeSlug,
+  instagramPosts,
   viewerState,
   isMobile,
 }: {
   approvedReviews: CafeReviewViewModel[]
+  cafeInstagram: string
   cafeId?: string
   cafeSlug: string
+  instagramPosts: InstagramPost[]
   viewerState: ViewerCafeState
   isMobile?: boolean
 }) {
@@ -79,6 +99,10 @@ export function CafeEngagement({
         </CardContent>
       </Card>
       <ApprovedReviews reviews={approvedReviews} />
+      <InstagramPostsCarousel
+        cafeInstagram={cafeInstagram}
+        posts={instagramPosts}
+      />
     </section>
   )
 }
@@ -280,7 +304,8 @@ function ApprovedReviews({ reviews }: { reviews: CafeReviewViewModel[] }) {
       {reviews.length === 0 ? (
         <Card className="rounded-lg border-dashed">
           <CardContent className="pt-6 text-sm text-muted-foreground">
-            Todavía no hay reseñas para este local. Sé el primero en dejar una.
+            Todavía no hay reseñas para esta cafetería. Sé el primero en
+            compartir tu experiencia!
           </CardContent>
         </Card>
       ) : (
@@ -356,6 +381,169 @@ function ApprovedReviews({ reviews }: { reviews: CafeReviewViewModel[] }) {
           </Card>
         ))
       )}
+    </div>
+  )
+}
+
+function InstagramPostsCarousel({
+  cafeInstagram,
+  posts,
+}: {
+  cafeInstagram: string
+  posts: InstagramPost[]
+}) {
+  if (posts.length === 0) return null
+
+  return (
+    <Card className="mt-4 overflow-hidden rounded-lg md:mt-auto">
+      <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <div>
+          <CardTitle>En Instagram</CardTitle>
+          <CardDescription>
+            Últimas publicaciones de{" "}
+            <span className="font-semibold">{cafeInstagram}</span>
+          </CardDescription>
+        </div>
+        <Button
+          className="shrink-0"
+          nativeButton={false}
+          render={
+            <a
+              href={instagramUrl(cafeInstagram)}
+              target="_blank"
+              rel="noreferrer"
+            />
+          }
+          variant="outline"
+          size="sm"
+        >
+          Ver perfil
+          <ExternalLinkIcon data-icon="inline-end" />
+        </Button>
+      </CardHeader>
+      <CardContent>
+        <Carousel
+          className="px-0"
+          opts={{
+            align: "start",
+            dragFree: true,
+          }}
+        >
+          <CarouselContent>
+            {posts.map((post) => (
+              <CarouselItem
+                className="basis-[72%] sm:basis-[42%] lg:basis-[31%]"
+                key={post.postUrl}
+              >
+                <InstagramPostPreview post={post} />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          {posts.length > 3 ? (
+            <>
+              <CarouselPrevious className="left-3 bg-background/95 shadow-sm" />
+              <CarouselNext className="right-3 bg-background/95 shadow-sm" />
+            </>
+          ) : null}
+        </Carousel>
+      </CardContent>
+    </Card>
+  )
+}
+
+function InstagramPostPreview({ post }: { post: InstagramPost }) {
+  if (post.type === "video") {
+    return <InstagramVideoPreview post={post} />
+  }
+
+  return (
+    <a
+      aria-label="Abrir publicación en Instagram"
+      className="group relative block aspect-4/5 overflow-hidden rounded-lg border bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      href={post.postUrl}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <Image
+        alt="Publicación de Instagram"
+        className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+        fill
+        loading="lazy"
+        sizes="(min-width: 1024px) 220px, (min-width: 640px) 42vw, 72vw"
+        src={post.url}
+      />
+      <span className="absolute inset-0 bg-linear-to-t from-black/45 via-transparent to-transparent opacity-80 transition-opacity group-hover:opacity-100" />
+      <span className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full bg-background/95 text-foreground shadow-sm">
+        <ExternalLinkIcon className="size-4" />
+      </span>
+    </a>
+  )
+}
+
+function InstagramVideoPreview({ post }: { post: InstagramPost }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+
+  async function togglePlayback() {
+    const video = videoRef.current
+
+    if (!video) {
+      return
+    }
+
+    if (video.paused) {
+      await video.play()
+      return
+    }
+
+    video.pause()
+  }
+
+  return (
+    <div className="group/video relative aspect-4/5 overflow-hidden rounded-lg border bg-muted">
+      <video
+        ref={videoRef}
+        className="h-full w-full object-cover"
+        muted
+        onEnded={() => setIsPlaying(false)}
+        onPause={() => setIsPlaying(false)}
+        onPlay={() => setIsPlaying(true)}
+        playsInline
+        preload="metadata"
+        src={post.url}
+      />
+      <Badge
+        variant="outline"
+        className="pointer-events-none absolute top-2 left-2 bg-background/95 shadow-sm backdrop-blur dark:bg-transparent"
+      >
+        <PlayIcon data-icon="inline-start" />
+        Reel
+      </Badge>
+      <button
+        aria-label={isPlaying ? "Pausar video" : "Reproducir video"}
+        className={cn(
+          "absolute top-1/2 left-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-background/95 text-foreground shadow-sm transition-all hover:scale-105 hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          isPlaying &&
+            "opacity-0 group-hover/video:opacity-100 focus-visible:opacity-100"
+        )}
+        onClick={() => void togglePlayback()}
+        type="button"
+      >
+        {isPlaying ? (
+          <PauseIcon className="size-5" />
+        ) : (
+          <PlayIcon className="size-5 translate-x-0.5" />
+        )}
+      </button>
+      <a
+        aria-label="Abrir publicación en Instagram"
+        className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full bg-background/95 text-foreground shadow-sm transition-colors hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        href={post.postUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <ExternalLinkIcon className="size-4" />
+      </a>
     </div>
   )
 }

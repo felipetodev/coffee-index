@@ -40,9 +40,26 @@ Supabase tables include:
 - `cafe_reviews`
 - `cafe_review_media`
 - `cafe_favorites`
+- `cafe_achievements`
+- `cafe_profile_visits`
 - `audit_logs`
 
 Public reads should only expose published cafes/events and approved media. Workspace/admin mutations should stay server-side and use auth-derived identity, not client-supplied ownership.
+
+## Cafe Achievements
+
+Cafe achievements are public, immutable milestones shown on `/cafeterias/[slug]` inside the "Datos prácticos" card.
+
+- Achievement definitions live in `lib/data/achievements.ts`; do not duplicate thresholds or labels across actions/components.
+- Awards are stored in `cafe_achievements` by `cafe_id + achievement_key`. They must not be deleted, degraded, or edited from user/admin UI; they may only be created or upgraded in level.
+- Achievements only become eligible and publicly visible after the cafe workspace is owner-verified (`workspaces.verification_status = 'verified'` with `verified_at`). Countable milestones may use the cafe's full history, but `awarded_at` must be on or after `verified_at`.
+- Repeatable achievements use one visible badge with `x2`/`x3`, not duplicated badge rows. Current leveled achievements are `community_favorite` and `local_discovery`.
+- Public reads of achievements must only show achievements for published cafes. Writes/evaluation must stay server-side with service role and Clerk-derived context where relevant.
+- `cafe_profile_visits` stores deduplicated profile visits by `cafe_id + visitor_key`. It is intentionally not publicly readable/writable; only server-side code should insert into it.
+- Guest visitors use the persistent signed `coffee_index_visitor_id` cookie. The cookie is set in `proxy.ts` for cafe profile routes and should not be rotated unless the user clears site data or the signature is missing/invalid. Anonymous profile visits must validate the server-issued signature before inserting into `cafe_profile_visits`.
+- Do not use raw IP addresses or browser fingerprinting for achievements/visit tracking.
+- Use `public/achievements-sprite.png` for achievement icons. It is an exact 4x2 grid; render badges as 64x64 circular crops and keep the sprite math in `components/cafe-achievements.tsx`.
+- After adding or changing achievement DB tables, keep sequential migration numbering and apply with `npx supabase db push --linked` only after confirming the dry run targets the intended linked project.
 
 ## Roles and Permissions
 

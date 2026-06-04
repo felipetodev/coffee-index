@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { headers } from "next/headers"
+import { userAgent } from "next/server"
 import {
   ArrowLeftIcon,
   BadgeCheckIcon,
@@ -12,8 +14,10 @@ import {
   VerifiedIcon,
 } from "lucide-react"
 
+import { CafeAchievements } from "@/components/cafe-achievements"
 import { CafeGallery } from "@/components/cafe-gallery"
 import { CafeMap } from "@/components/cafe-map"
+import { CafeProfileVisitTracker } from "@/components/cafe-profile-visit-tracker"
 import { CafeEngagement } from "@/app/cafeterias/[slug]/cafe-engagement"
 import { FavoriteButton } from "@/components/favorite-button"
 import { Badge } from "@/components/ui/badge"
@@ -24,7 +28,9 @@ import { getPublishedCafeBySlug, getPublishedCafes } from "@/lib/data/cafes"
 import { instagramUrl } from "@/lib/social-links"
 import { googleMapsUrl } from "@/lib/utils"
 import { getActiveEventsForCafe } from "@/lib/data/events"
+import { getCafeInstagramPosts } from "@/lib/data/instagram"
 import { getViewerCafeState, getVisibleCafeReviews } from "@/lib/data/reviews"
+import { getPublicCafeAchievements } from "@/lib/data/achievements"
 import {
   cafeImageUrl,
   cafePath,
@@ -94,18 +100,32 @@ export async function generateMetadata({
   }
 }
 
+const isMobileUserAgent = async () => {
+  const { device } = userAgent({ headers: await headers() })
+  return typeof device?.type === "string" && device.type !== "desktop"
+}
+
 export default async function CafePage({ params }: CafePageProps) {
   const { slug } = await params
   const cafe = await getPublishedCafeBySlug(slug)
+  const isMobile = await isMobileUserAgent()
 
   if (!cafe) {
     notFound()
   }
-  const [visibleReviews, viewerState, activeEvents] = cafe.id
+  const [
+    visibleReviews,
+    viewerState,
+    activeEvents,
+    achievements,
+    instagramPosts,
+  ] = cafe.id
     ? await Promise.all([
         getVisibleCafeReviews(cafe.id),
         getViewerCafeState(cafe.id),
         getActiveEventsForCafe(cafe.id, cafe.workspaceId),
+        getPublicCafeAchievements(cafe.id),
+        getCafeInstagramPosts(cafe.instagram),
       ])
     : [
         [],
@@ -117,6 +137,8 @@ export default async function CafePage({ params }: CafePageProps) {
           nextReviewAt: null,
         },
         [],
+        [],
+        [],
       ]
   const website = cafe.socialLinks?.find((link) => link.platform === "website")
   const hoursText = cafe.hoursText?.trim()
@@ -126,6 +148,7 @@ export default async function CafePage({ params }: CafePageProps) {
     : false
   return (
     <main className="min-h-svh bg-background">
+      <CafeProfileVisitTracker cafeId={cafe.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -233,12 +256,16 @@ export default async function CafePage({ params }: CafePageProps) {
               showAllPhotosCta
               loadImageEager
             />
-            <CafeEngagement
-              approvedReviews={visibleReviews}
-              cafeId={cafe.id}
-              cafeSlug={cafe.slug}
-              viewerState={viewerState}
-            />
+            {isMobile ? null : (
+              <CafeEngagement
+                approvedReviews={visibleReviews}
+                cafeId={cafe.id}
+                cafeSlug={cafe.slug}
+                cafeInstagram={cafe.instagram}
+                instagramPosts={instagramPosts}
+                viewerState={viewerState}
+              />
+            )}
           </div>
 
           <Card className="rounded-lg lg:sticky lg:top-6">
@@ -246,6 +273,8 @@ export default async function CafePage({ params }: CafePageProps) {
               <CardTitle>Datos prácticos</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
+              <CafeAchievements achievements={achievements} />
+              {achievements.length > 0 ? <Separator /> : null}
               <div>
                 <p className="text-sm font-medium">Ideal para</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -384,14 +413,17 @@ export default async function CafePage({ params }: CafePageProps) {
               </div>
             </CardContent>
           </Card>
-          {/* refact this later for better mobile layout */}
-          <CafeEngagement
-            approvedReviews={visibleReviews}
-            cafeId={cafe.id}
-            cafeSlug={cafe.slug}
-            viewerState={viewerState}
-            isMobile
-          />
+          {isMobile ? (
+            <CafeEngagement
+              approvedReviews={visibleReviews}
+              cafeId={cafe.id}
+              cafeSlug={cafe.slug}
+              cafeInstagram={cafe.instagram}
+              instagramPosts={instagramPosts}
+              viewerState={viewerState}
+              isMobile={isMobile}
+            />
+          ) : null}
         </section>
       </div>
     </main>
