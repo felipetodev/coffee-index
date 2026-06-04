@@ -12,6 +12,7 @@ import {
   assertNoCafeDuplicate,
   checkCafeDuplicateByInstagram,
 } from "@/lib/data/duplicate-cafes"
+import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { eventMediaBucket } from "@/lib/data/events"
 import { sendTransactionalEmail } from "@/lib/email"
 import { slugify } from "@/lib/slug"
@@ -147,6 +148,12 @@ export async function approveSubmissionAction(formData: FormData) {
     }
   )
 
+  const awarded = await evaluateCafeAchievements(cafe.id)
+
+  if (awarded) {
+    revalidatePath(`/cafeterias/${publicSlug}`)
+  }
+
   if (payload.contactEmail) {
     await sendTransactionalEmail({
       to: payload.contactEmail,
@@ -247,7 +254,7 @@ export async function approveAdminEventAction(formData: FormData) {
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, slug, title, status, ends_at, workspaces(cafes(id))")
+    .select("id, slug, title, status, ends_at, workspaces(cafes(id, slug))")
     .eq("id", eventId)
     .maybeSingle()
 
@@ -290,6 +297,14 @@ export async function approveAdminEventAction(formData: FormData) {
     slug: event.slug,
     title: event.title,
   })
+
+  if (cafe?.id) {
+    const awarded = await evaluateCafeAchievements(cafe.id)
+
+    if (awarded) {
+      revalidatePath(`/cafeterias/${cafe.slug}`)
+    }
+  }
 
   revalidatePath("/admin/eventos")
   revalidatePath("/feed")
@@ -435,6 +450,20 @@ export async function approveClaimAction(formData: FormData) {
     workspaceId: workspace.id,
   })
 
+  const { data: cafe } = await supabase
+    .from("cafes")
+    .select("id, slug")
+    .eq("workspace_id", workspace.id)
+    .maybeSingle()
+
+  if (cafe?.id) {
+    const awarded = await evaluateCafeAchievements(cafe.id)
+
+    if (awarded) {
+      revalidatePath(`/cafeterias/${cafe.slug}`)
+    }
+  }
+
   revalidatePath("/")
   revalidatePath("/admin/claims")
 }
@@ -495,10 +524,14 @@ export async function approveReviewAction(formData: FormData) {
     cafeId: review.cafe_id,
   })
 
+  const awarded = await evaluateCafeAchievements(review.cafe_id)
+
   revalidatePath("/admin/reviews")
 
   if (cafe?.slug) {
     revalidatePath(`/cafeterias/${cafe.slug}`)
+  } else if (awarded) {
+    revalidatePath("/cafeterias/[slug]", "page")
   }
 }
 

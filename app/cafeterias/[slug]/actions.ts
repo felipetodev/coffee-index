@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { requireCurrentUserId } from "@/lib/auth/platform-admin"
+import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 export type ReviewActionState = {
@@ -168,6 +169,12 @@ export async function toggleCafeFavoriteAction(
       return { error: "No pudimos guardar este local." }
     }
 
+    const { data: cafe } = await supabase
+      .from("cafes")
+      .select("slug")
+      .eq("id", cafeId)
+      .maybeSingle()
+
     const { data: existingFavorite } = await supabase
       .from("cafe_favorites")
       .select("id")
@@ -199,7 +206,12 @@ export async function toggleCafeFavoriteAction(
       throw new Error(error.message)
     }
 
+    const awarded = await evaluateCafeAchievements(cafeId)
     revalidatePath("/")
+
+    if (awarded && cafe?.slug) {
+      revalidatePath(`/cafeterias/${cafe.slug}`)
+    }
 
     return { success: "Local guardado en favoritos.", isFavorite: true }
   } catch (error) {
