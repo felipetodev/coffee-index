@@ -18,30 +18,24 @@ export const ReactMarkdown = memo(function ReactMarkdown(
           </a>
         ),
         blockquote: ({ children }) => (
-          <blockquote className="mt-4 max-w-3xl border-l-2 border-border pl-4 leading-7 text-muted-foreground italic">
+          <blockquote className="border-l-2 border-border pl-4 leading-7 text-muted-foreground italic">
             {children}
           </blockquote>
         ),
         h2: ({ children }) => (
-          <h2 className="mt-6 max-w-3xl text-2xl font-medium tracking-tight">
-            {children}
-          </h2>
+          <h2 className="text-2xl font-medium tracking-tight">{children}</h2>
         ),
         h3: ({ children }) => (
-          <h3 className="mt-5 max-w-3xl text-xl font-medium tracking-tight">
-            {children}
-          </h3>
+          <h3 className="text-xl font-medium tracking-tight">{children}</h3>
         ),
         li: ({ children }) => (
           <li className="ml-5 text-muted-foreground">{children}</li>
         ),
         ol: ({ children }) => (
-          <ol className="mt-4 max-w-3xl list-decimal space-y-2 leading-7">
-            {children}
-          </ol>
+          <ol className="list-decimal leading-7">{children}</ol>
         ),
         p: ({ children }) => (
-          <p className="mt-4 max-w-3xl leading-7 text-muted-foreground">
+          <p className="line-clamp-3 leading-6 text-muted-foreground">
             {children}
           </p>
         ),
@@ -49,9 +43,7 @@ export const ReactMarkdown = memo(function ReactMarkdown(
           <strong className="font-semibold text-foreground">{children}</strong>
         ),
         ul: ({ children }) => (
-          <ul className="mt-4 max-w-3xl list-disc space-y-2 leading-7">
-            {children}
-          </ul>
+          <ul className="mt-4 list-disc leading-7">{children}</ul>
         ),
       }}
       {...props}

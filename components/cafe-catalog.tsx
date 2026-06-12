@@ -352,7 +352,7 @@ function CafeCard({
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">
-          {/* no markdown */}
+          {/* No markdown */}
           {cafe.description}
         </p>
         <div className="flex flex-wrap gap-2">
