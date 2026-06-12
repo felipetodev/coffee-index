@@ -19,6 +19,7 @@ import { FavoriteButton } from "@/components/favorite-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
+import { ReactMarkdown } from "@/components/ui/markdown"
 import {
   Card,
   CardContent,
@@ -351,6 +352,7 @@ function CafeCard({
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">
+          {/* no markdown */}
           {cafe.description}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -419,9 +421,7 @@ function CafeQuickView({ cafe }: { cafe: CafeViewModel }) {
         />
         <div className="grid gap-4 sm:grid-cols-[1fr_0.9fr]">
           <div className="flex flex-col gap-3">
-            <p className="text-sm leading-6 text-muted-foreground">
-              {cafe.description}
-            </p>
+            <ReactMarkdown>{cafe.description}</ReactMarkdown>
             <div className="flex flex-wrap gap-2">
               {cafe.features.map((feature) => (
                 <Badge key={feature.slug} variant="outline">

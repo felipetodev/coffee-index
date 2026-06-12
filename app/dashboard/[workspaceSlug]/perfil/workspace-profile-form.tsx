@@ -103,6 +103,7 @@ export function WorkspaceProfileForm({ data }: { data: WorkspaceProfileData }) {
             defaultValue={data.cafe.description}
             label="Descripción"
             name="description"
+            placeholder="Cuenta qué hace especial al local, su propuesta, ambiente y experiencia."
             required
           />
           <TextField
@@ -292,6 +293,12 @@ function TextField({
         placeholder={placeholder}
         required={required}
       />
+      {name === "description" ? (
+        <span className="flex flex-wrap justify-between text-xs font-normal text-muted-foreground">
+          Puedes utilizar formato Markdown para títulos, listas, citas, links y
+          énfasis.
+        </span>
+      ) : null}
     </label>
   )
 }

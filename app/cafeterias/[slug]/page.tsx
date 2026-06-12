@@ -20,6 +20,7 @@ import { CafeMap } from "@/components/cafe-map"
 import { CafeProfileVisitTracker } from "@/components/cafe-profile-visit-tracker"
 import { CafeEngagement } from "@/app/cafeterias/[slug]/cafe-engagement"
 import { FavoriteButton } from "@/components/favorite-button"
+import { ReactMarkdown } from "@/components/ui/markdown"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -80,7 +81,7 @@ export async function generateMetadata({
       url: cafePath(cafe),
       siteName: siteConfig.name,
       title,
-      description: cafe.description,
+      description: cafe.description, // TODO: markdown to plain text
       locale: siteConfig.locale,
       images: [
         {
@@ -94,7 +95,7 @@ export async function generateMetadata({
       site: siteConfig.twitterHandle,
       creator: siteConfig.twitterHandle,
       title,
-      description: cafe.description,
+      description: cafe.description, // TODO: markdown to plain text
       images: [cafeImageUrl(cafe)],
     },
   }
@@ -244,9 +245,7 @@ export default async function CafePage({ params }: CafePageProps) {
                   </Badge>
                 )}
               </div>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
-                {cafe.description}
-              </p>
+              <ReactMarkdown>{cafe.description}</ReactMarkdown>
             </div>
 
             <CafeGallery

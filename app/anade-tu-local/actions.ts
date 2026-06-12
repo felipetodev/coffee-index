@@ -27,7 +27,7 @@ const submissionSchema = z.object({
   name: z.string().trim().min(2),
   commune: z.string().trim().min(2),
   addresses: z.string().trim().min(5),
-  description: z.string().trim().min(2),
+  description: z.string().trim().min(2).max(10000),
   hours: z.string().trim().min(2),
   contactEmail: z.union([z.email(), z.literal("")]).optional(),
   contactPhone: z.string().trim().optional(),

@@ -30,7 +30,7 @@ type WorkspaceAccessContext = {
 const profileSchema = z.object({
   workspaceSlug: z.string().trim().min(1),
   commune: z.string().trim().min(2),
-  description: z.string().trim().min(2),
+  description: z.string().trim().min(2).max(10000),
   hoursText: z.string().trim().optional(),
   contactEmail: z.union([z.email(), z.literal("")]).optional(),
   contactPhone: z.string().trim().optional(),

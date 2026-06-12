@@ -49,7 +49,12 @@ export function CafeSubmissionForm({ disabled }: { disabled: boolean }) {
             placeholder="Una dirección por línea"
             required
           />
-          <TextField label="Descripción" name="description" required />
+          <TextField
+            label="Descripción"
+            name="description"
+            placeholder="Cuenta qué hace especial al local, su propuesta, ambiente y experiencia."
+            required
+          />
           <TextField
             label="Horarios"
             name="hours"
@@ -157,6 +162,12 @@ function TextField({
         placeholder={placeholder}
         required={required}
       />
+      {name === "description" ? (
+        <span className="flex flex-wrap justify-between text-xs font-normal text-muted-foreground">
+          Puedes utilizar formato Markdown para títulos, listas, citas, links y
+          énfasis.
+        </span>
+      ) : null}
     </label>
   )
 }
