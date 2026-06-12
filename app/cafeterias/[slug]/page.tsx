@@ -20,6 +20,7 @@ import { CafeMap } from "@/components/cafe-map"
 import { CafeProfileVisitTracker } from "@/components/cafe-profile-visit-tracker"
 import { CafeEngagement } from "@/app/cafeterias/[slug]/cafe-engagement"
 import { FavoriteButton } from "@/components/favorite-button"
+import { ReactMarkdown } from "@/components/ui/markdown"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -80,7 +81,7 @@ export async function generateMetadata({
       url: cafePath(cafe),
       siteName: siteConfig.name,
       title,
-      description: cafe.description,
+      description: cafe.description, // TODO: markdown to plain text
       locale: siteConfig.locale,
       images: [
         {
@@ -94,7 +95,7 @@ export async function generateMetadata({
       site: siteConfig.twitterHandle,
       creator: siteConfig.twitterHandle,
       title,
-      description: cafe.description,
+      description: cafe.description, // TODO: markdown to plain text
       images: [cafeImageUrl(cafe)],
     },
   }
@@ -141,6 +142,9 @@ export default async function CafePage({ params }: CafePageProps) {
         [],
       ]
   const website = cafe.socialLinks?.find((link) => link.platform === "website")
+  const otherLink = cafe.socialLinks?.find(
+    (link) => link.platform === "other" && link.url
+  )
   const hoursText = cafe.hoursText?.trim()
   const highlightedEvent = activeEvents[0]
   const highlightedEventIsHappening = highlightedEvent
@@ -244,9 +248,9 @@ export default async function CafePage({ params }: CafePageProps) {
                   </Badge>
                 )}
               </div>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
+              <ReactMarkdown containerClassName="mt-4">
                 {cafe.description}
-              </p>
+              </ReactMarkdown>
             </div>
 
             <CafeGallery
@@ -356,31 +360,52 @@ export default async function CafePage({ params }: CafePageProps) {
                   <ExternalLinkIcon data-icon="inline-end" />
                 </Button>
               </div>
-              {website?.url && (
+              {website?.url || otherLink?.url ? (
                 <>
                   <Separator />
                   <div>
                     <p className="text-sm font-medium">Website</p>
-                    <Button
-                      className="mt-2"
-                      nativeButton={false}
-                      render={
-                        <a
-                          href={website.url}
-                          target="_blank"
-                          rel="noreferrer"
-                        />
-                      }
-                      variant="outline"
-                      size="sm"
-                    >
-                      <GlobeIcon data-icon="inline-start" />
-                      Sitio web
-                      <ExternalLinkIcon data-icon="inline-end" />
-                    </Button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {website?.url ? (
+                        <Button
+                          nativeButton={false}
+                          render={
+                            <a
+                              href={website.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            />
+                          }
+                          variant="outline"
+                          size="sm"
+                        >
+                          <GlobeIcon data-icon="inline-start" />
+                          Sitio web
+                          <ExternalLinkIcon data-icon="inline-end" />
+                        </Button>
+                      ) : null}
+                      {otherLink?.url ? (
+                        <Button
+                          nativeButton={false}
+                          render={
+                            <a
+                              href={otherLink.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            />
+                          }
+                          variant="outline"
+                          size="sm"
+                        >
+                          <GlobeIcon data-icon="inline-start" />
+                          {otherLink.label ?? otherLink.platform}
+                          <ExternalLinkIcon data-icon="inline-end" />
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 </>
-              )}
+              ) : null}
               <Separator />
               <div className="rounded-lg border bg-muted/30 p-4">
                 <p className="text-sm font-medium">Ubicación</p>
