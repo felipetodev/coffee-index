@@ -248,7 +248,9 @@ export default async function CafePage({ params }: CafePageProps) {
                   </Badge>
                 )}
               </div>
-              <ReactMarkdown>{cafe.description}</ReactMarkdown>
+              <ReactMarkdown containerClassName="mt-4">
+                {cafe.description}
+              </ReactMarkdown>
             </div>
 
             <CafeGallery
