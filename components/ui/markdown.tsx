@@ -1,5 +1,6 @@
 import { memo } from "react"
 import ReactMarkdownComponent, { Options } from "react-markdown"
+import rehypeRaw from "rehype-raw"
 
 export const ReactMarkdown = memo(function ReactMarkdown(
   props: Omit<Options, "children"> & {
@@ -14,6 +15,7 @@ export const ReactMarkdown = memo(function ReactMarkdown(
       className={`not-prose ${containerClassName || ""}`}
     >
       <ReactMarkdownComponent
+        rehypePlugins={[rehypeRaw]}
         components={{
           a: ({ children, href }) => (
             <a
