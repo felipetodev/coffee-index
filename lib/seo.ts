@@ -2,7 +2,7 @@ import { instagramUrl } from "@/lib/social-links"
 import type { CafeViewModel } from "@/lib/types"
 
 export const siteConfig = {
-  url: "https://coffeeindex.vercel.app",
+  url: "https://coffeeindex.cl",
   name: "The Coffee Index",
   title: "The Coffee Index | Cafeterías en Chile",
   description:
