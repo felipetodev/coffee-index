@@ -1,5 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google"
 import type { Metadata, Viewport } from "next"
+import { Analytics } from "@vercel/analytics/next"
 import { Toaster } from "sonner"
 
 import "./globals.css"
@@ -105,6 +106,7 @@ export default function RootLayout({
           <ThemeProvider>
             {children}
             <Toaster richColors position="top-right" />
+            <Analytics mode="production" />
           </ThemeProvider>
         </AuthProvider>
       </body>
