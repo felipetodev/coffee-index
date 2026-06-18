@@ -35,6 +35,8 @@ import { getPublicCafeAchievements } from "@/lib/data/achievements"
 import {
   cafeImageUrl,
   cafePath,
+  createCafeBreadcrumbStructuredData,
+  createCafeMetaDescription,
   createCafeStructuredData,
   siteConfig,
 } from "@/lib/seo"
@@ -48,7 +50,7 @@ type CafePageProps = {
 
 export const revalidate = 3600
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getPublishedCafes().then((cafes) =>
     cafes.map((cafe) => ({
       slug: cafe.slug,
@@ -69,23 +71,25 @@ export async function generateMetadata({
   }
 
   const title = `${cafe.name} en ${cafe.commune}`
+  const description = createCafeMetaDescription(cafe)
+  const image = cafeImageUrl(cafe)
 
   return {
     title,
-    description: cafe.description,
+    description,
     alternates: {
       canonical: cafePath(cafe),
     },
     openGraph: {
-      type: "article",
+      type: "website",
       url: cafePath(cafe),
       siteName: siteConfig.name,
       title,
-      description: cafe.description, // TODO: markdown to plain text
+      description,
       locale: siteConfig.locale,
       images: [
         {
-          url: cafeImageUrl(cafe),
+          url: image,
           alt: `${cafe.name}, cafetería en ${cafe.commune}`,
         },
       ],
@@ -95,8 +99,8 @@ export async function generateMetadata({
       site: siteConfig.twitterHandle,
       creator: siteConfig.twitterHandle,
       title,
-      description: cafe.description, // TODO: markdown to plain text
-      images: [cafeImageUrl(cafe)],
+      description,
+      images: [image],
     },
   }
 }
@@ -156,7 +160,10 @@ export default async function CafePage({ params }: CafePageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(createCafeStructuredData(cafe)),
+          __html: JSON.stringify([
+            createCafeStructuredData(cafe),
+            createCafeBreadcrumbStructuredData(cafe),
+          ]),
         }}
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 sm:px-6 lg:px-8">
