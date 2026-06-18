@@ -6,7 +6,11 @@ import { Toaster } from "sonner"
 import "./globals.css"
 import { AuthProvider } from "@/components/auth-provider"
 import { ThemeProvider } from "@/components/theme-provider"
-import { createWebsiteStructuredData, siteConfig } from "@/lib/seo"
+import {
+  createOrganizationStructuredData,
+  createWebsiteStructuredData,
+  siteConfig,
+} from "@/lib/seo"
 import { cn } from "@/lib/utils"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
@@ -25,6 +29,14 @@ export const metadata: Metadata = {
   description: siteConfig.description,
   applicationName: siteConfig.name,
   authors: [{ name: siteConfig.name }],
+  keywords: [
+    "cafeterías Chile",
+    "cafeterías de especialidad",
+    "cafeterías Santiago",
+    "coffee shops Chile",
+    "café de especialidad Chile",
+  ],
+  category: "food",
   creator: siteConfig.name,
   publisher: siteConfig.name,
   alternates: {
@@ -99,7 +111,10 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(createWebsiteStructuredData()),
+            __html: JSON.stringify([
+              createWebsiteStructuredData(),
+              createOrganizationStructuredData(),
+            ]),
           }}
         />
         <AuthProvider>
