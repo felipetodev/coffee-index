@@ -63,12 +63,16 @@ Cafe achievements are public, immutable milestones shown on `/cafeterias/[slug]`
 
 ## Roles and Permissions
 
-Provisioned Clerk organization roles:
+Production currently uses Clerk's built-in organization roles because custom
+roles/permissions are not available on the current production plan.
 
-- `org:cafe_admin`
-- `org:cafe_collaborator`
+Supported Clerk organization roles:
 
-Provisioned custom permissions:
+- `org:admin` maps to cafe admin.
+- `org:member` maps to cafe collaborator.
+
+Workspace capabilities are still named after the previous custom permissions so
+the app can migrate back to custom roles later with minimal churn:
 
 - `org:cafe_profile:edit`
 - `org:cafe_media:manage`
@@ -82,28 +86,28 @@ Provisioned custom permissions:
 - `org:cafe_members:manage`
 - `org:cafe_workspace:view`
 
-`org:cafe_admin` has all custom cafe permissions plus Clerk system membership read/manage permissions.
+`org:admin` has all cafe capabilities plus Clerk system membership management.
 
-`org:cafe_collaborator` is an operational cafe role. In Clerk it should have `org:cafe_workspace:view`, `org:cafe_media:manage`, `org:cafe_events:create`, `org:cafe_events:edit`, and `org:cafe_comments:reply_as_local`. It must not have publish/delete/moderation/profile/team permissions unless the product policy deliberately changes.
+`org:member` is an operational cafe collaborator. It maps to `org:cafe_workspace:view`, `org:cafe_media:manage`, `org:cafe_events:create`, `org:cafe_events:edit`, and `org:cafe_comments:reply_as_local`. It must not have publish/delete/moderation/profile/team permissions unless the product policy deliberately changes.
 
-Workspace authorization is centralized in `lib/auth/workspace-policy.ts` and must check Clerk permissions with `auth().has({ permission })`, not role names. Keep create/edit/reply permissions separate from publish/delete/moderation permissions so a collaborator does not accidentally become a full event manager.
+Workspace authorization is centralized in `lib/auth/workspace-policy.ts`. It should first preserve compatibility with `auth().has({ permission })` for environments that still have custom permissions, then fall back to the centralized built-in role capability map. Keep create/edit/reply capabilities separate from publish/delete/moderation capabilities so a collaborator does not accidentally become a full event manager.
 
-Clerk `org:sys_*` permissions are not available in server-side session claims for `auth().has({ permission })`; do not use them for app authorization. Use custom cafe permissions for app policy and call Clerk Backend API as system when needed.
+Clerk `org:sys_*` permissions are not available in server-side session claims for `auth().has({ permission })`; do not use them for app authorization. Use the centralized workspace capability policy for app authorization and call Clerk Backend API as system when needed.
 
 Event publication policy:
 
-- A cafe user with `org:cafe_events:approve` publishes immediately when creating an event. `org:cafe_admin` has this permission.
-- A cafe user with `org:cafe_events:create` but without `org:cafe_events:approve` creates events as `pending_review`. `org:cafe_collaborator` follows this path.
+- A cafe user with `org:cafe_events:approve` publishes immediately when creating an event. `org:admin` has this capability.
+- A cafe user with `org:cafe_events:create` but without `org:cafe_events:approve` creates events as `pending_review`. `org:member` follows this path.
 - Pending events can be approved by cafe admins from `/dashboard/[workspaceSlug]/eventos` or by platform admins from `/admin/eventos`.
 - Public feed/detail reads only expose `published` events, so every `pending_review` event must have an explicit approval path.
 
-Submission and claim approval flows assign the requester as `org:cafe_admin` in Clerk and in `workspace_memberships`. Do not fall back to `org:admin` for cafe owners; `org:admin` is still Clerk's default elevated organization role, but cafe workspaces should use `org:cafe_admin`.
+Submission and claim approval flows assign the requester as `org:admin` in Clerk and in `workspace_memberships`.
 
 `createOrganization({ createdBy })` may auto-create the creator membership in Clerk before `upsertCafeOrganizationMembership()` runs. Keep the helper as create-then-update behavior: create when the user is not a member, update when Clerk already created the membership.
 
 Platform admins are separate from cafe organization roles and are checked through the `platform_admins` table. Platform admins can access all dashboard workspaces regardless of Clerk org membership or active org slug, and `/dashboard` should list all workspaces for them.
 
-Deleting a workspace from `/admin/submissions` deletes the Clerk organization, deletes the Supabase workspace, cascades `workspace_memberships`, and clears the submission's `workspace_id`/`cafe_id`. The user account remains, but no longer has `org:cafe_admin` for the deleted organization.
+Deleting a workspace from `/admin/submissions` deletes the Clerk organization, deletes the Supabase workspace, cascades `workspace_memberships`, and clears the submission's `workspace_id`/`cafe_id`. The user account remains, but no longer has `org:admin` for the deleted organization.
 
 ## Security Rules
 

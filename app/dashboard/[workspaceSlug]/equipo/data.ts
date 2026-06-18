@@ -103,7 +103,7 @@ export async function getWorkspaceTeamData(
           role: membership.role,
           roleLabel: roleLabel(membership.role),
           roleBadgeVariant:
-            membership.role === "org:cafe_admin" ? "default" : "secondary",
+            membership.role === "org:admin" ? "default" : "secondary",
           name: name || publicUserData.identifier || publicUserData.userId,
           identifier: publicUserData.identifier || publicUserData.userId,
           imageUrl: publicUserData.imageUrl,
@@ -121,16 +121,12 @@ export async function getWorkspaceTeamData(
 }
 
 function roleLabel(role: string) {
-  if (role === "org:cafe_admin") {
-    return "Cafe admin"
-  }
-
-  if (role === "org:cafe_collaborator") {
-    return "Colaborador"
-  }
-
   if (role === "org:admin") {
     return "Admin"
+  }
+
+  if (role === "org:member") {
+    return "Colaborador"
   }
 
   return role

@@ -21,6 +21,17 @@ export const workspacePermissions = {
 export type WorkspacePermission =
   (typeof workspacePermissions)[keyof typeof workspacePermissions]
 
+const roleCapabilities: Record<string, readonly WorkspacePermission[]> = {
+  "org:admin": Object.values(workspacePermissions),
+  "org:member": [
+    workspacePermissions.mediaManage,
+    workspacePermissions.eventsCreate,
+    workspacePermissions.eventsEdit,
+    workspacePermissions.commentsReplyAsLocal,
+    workspacePermissions.workspaceView,
+  ],
+}
+
 export type WorkspaceAccessContext = {
   workspaceId: string
   workspaceSlug: string
@@ -53,7 +64,14 @@ export async function requireWorkspacePermission({
 
   if (
     !platformAdmin &&
-    (session.orgSlug !== workspaceSlug || !session.has({ permission }))
+    !(await hasWorkspaceCapability({
+      userId: session.userId,
+      workspaceSlug,
+      permission,
+      orgSlug: session.orgSlug,
+      orgRole: session.orgRole,
+      hasLegacyPermission: session.has({ permission }),
+    }))
   ) {
     throw new Error(unauthorizedMessage)
   }
@@ -75,7 +93,14 @@ export async function hasWorkspacePermission(
     return true
   }
 
-  return session.orgSlug === workspaceSlug && session.has({ permission })
+  return hasWorkspaceCapability({
+    userId: session.userId,
+    workspaceSlug,
+    permission,
+    orgSlug: session.orgSlug,
+    orgRole: session.orgRole,
+    hasLegacyPermission: session.has({ permission }),
+  })
 }
 
 export async function getWorkspaceCapabilities(workspaceSlug: string) {
@@ -97,26 +122,107 @@ export async function getWorkspaceCapabilities(workspaceSlug: string) {
   }
 
   const platformAdmin = await isPlatformAdmin(session.userId)
-  const hasOrgPermission = (permission: WorkspacePermission) =>
+  const hasOrgPermission = async (permission: WorkspacePermission) =>
     platformAdmin ||
-    (session.orgSlug === workspaceSlug && session.has({ permission }))
+    (await hasWorkspaceCapability({
+      userId: session.userId,
+      workspaceSlug,
+      permission,
+      orgSlug: session.orgSlug,
+      orgRole: session.orgRole,
+      hasLegacyPermission: session.has({ permission }),
+    }))
 
   return {
-    canManageMedia: hasOrgPermission(workspacePermissions.mediaManage),
-    canEditProfile: hasOrgPermission(workspacePermissions.profileEdit),
-    canCreateEvents: hasOrgPermission(workspacePermissions.eventsCreate),
-    canEditEvents: hasOrgPermission(workspacePermissions.eventsEdit),
-    canApproveEvents: hasOrgPermission(workspacePermissions.eventsApprove),
-    canDeleteEvents: hasOrgPermission(workspacePermissions.eventsDelete),
-    canReplyAsLocal: hasOrgPermission(
+    canManageMedia: await hasOrgPermission(workspacePermissions.mediaManage),
+    canEditProfile: await hasOrgPermission(workspacePermissions.profileEdit),
+    canCreateEvents: await hasOrgPermission(workspacePermissions.eventsCreate),
+    canEditEvents: await hasOrgPermission(workspacePermissions.eventsEdit),
+    canApproveEvents: await hasOrgPermission(
+      workspacePermissions.eventsApprove
+    ),
+    canDeleteEvents: await hasOrgPermission(workspacePermissions.eventsDelete),
+    canReplyAsLocal: await hasOrgPermission(
       workspacePermissions.commentsReplyAsLocal
     ),
-    canModerateComments: hasOrgPermission(
+    canModerateComments: await hasOrgPermission(
       workspacePermissions.commentsModerate
     ),
-    canManageTeam: hasOrgPermission(workspacePermissions.membersManage),
-    canViewWorkspace: hasOrgPermission(workspacePermissions.workspaceView),
+    canManageTeam: await hasOrgPermission(workspacePermissions.membersManage),
+    canViewWorkspace: await hasOrgPermission(
+      workspacePermissions.workspaceView
+    ),
   }
+}
+
+async function hasWorkspaceCapability({
+  userId,
+  workspaceSlug,
+  permission,
+  orgSlug,
+  orgRole,
+  hasLegacyPermission,
+}: {
+  userId: string
+  workspaceSlug: string
+  permission: WorkspacePermission
+  orgSlug: string | null | undefined
+  orgRole: string | null | undefined
+  hasLegacyPermission: boolean
+}) {
+  if (orgSlug !== workspaceSlug) {
+    return false
+  }
+
+  if (hasLegacyPermission || roleCan(orgRole, permission)) {
+    return true
+  }
+
+  if (orgRole) {
+    return false
+  }
+
+  return hasSyncedWorkspaceRole({ userId, workspaceSlug, permission })
+}
+
+async function hasSyncedWorkspaceRole({
+  userId,
+  workspaceSlug,
+  permission,
+}: {
+  userId: string
+  workspaceSlug: string
+  permission: WorkspacePermission
+}) {
+  const supabase = createSupabaseAdminClient()
+
+  if (!supabase) {
+    return false
+  }
+
+  const { data, error } = await supabase
+    .from("workspace_memberships")
+    .select("role, workspaces!inner(slug)")
+    .eq("clerk_user_id", userId)
+    .eq("workspaces.slug", workspaceSlug)
+    .maybeSingle()
+
+  if (error || !data) {
+    return false
+  }
+
+  return roleCan(data.role, permission)
+}
+
+function roleCan(
+  role: string | null | undefined,
+  permission: WorkspacePermission
+) {
+  if (!role) {
+    return false
+  }
+
+  return roleCapabilities[role]?.includes(permission) ?? false
 }
 
 async function getWorkspaceAccessContext(

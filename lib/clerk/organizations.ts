@@ -40,7 +40,7 @@ export async function createCafeOrganization(input: {
   await upsertCafeOrganizationMembership({
     clerkOrgId: organization.id,
     clerkUserId: input.creatorClerkUserId,
-    role: "org:cafe_admin",
+    role: "org:admin",
   })
 
   return organization.id
