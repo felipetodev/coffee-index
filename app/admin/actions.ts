@@ -120,7 +120,7 @@ export async function approveSubmissionAction(formData: FormData) {
         workspace_id: workspace.id,
         clerk_org_id: clerkOrgId,
         clerk_user_id: submission.requester_clerk_user_id,
-        role: "org:cafe_admin",
+        role: "org:admin",
       },
       { onConflict: "workspace_id,clerk_user_id" }
     ),
@@ -416,7 +416,7 @@ export async function approveClaimAction(formData: FormData) {
   await upsertCafeOrganizationMembership({
     clerkOrgId,
     clerkUserId: claim.requester_clerk_user_id,
-    role: "org:cafe_admin",
+    role: "org:admin",
   })
 
   await Promise.all([
@@ -435,7 +435,7 @@ export async function approveClaimAction(formData: FormData) {
         workspace_id: workspace.id,
         clerk_org_id: clerkOrgId,
         clerk_user_id: claim.requester_clerk_user_id,
-        role: "org:cafe_admin",
+        role: "org:admin",
       },
       { onConflict: "workspace_id,clerk_user_id" }
     ),

@@ -42,7 +42,7 @@ export async function inviteWorkspaceCollaboratorAction(formData: FormData) {
   await clerk.organizations.createOrganizationInvitation({
     organizationId: context.clerkOrgId,
     emailAddress: parsed.data.emailAddress,
-    role: "org:cafe_collaborator",
+    role: "org:member",
     redirectUrl: absoluteUrl(`/dashboard/${context.workspaceSlug}`),
     publicMetadata: {
       invitedFrom: "workspace-team",

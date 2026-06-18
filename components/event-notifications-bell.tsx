@@ -198,12 +198,12 @@ export function EventNotificationsBell() {
 }
 
 function roleLabel(role: string) {
-  if (role === "org:cafe_collaborator") {
+  if (role === "org:member") {
     return "Colaborador"
   }
 
-  if (role === "org:cafe_admin") {
-    return "Cafe admin"
+  if (role === "org:admin") {
+    return "Admin"
   }
 
   return role
