@@ -178,6 +178,10 @@ async function hasWorkspaceCapability({
     return true
   }
 
+  if (orgRole) {
+    return false
+  }
+
   return hasSyncedWorkspaceRole({ userId, workspaceSlug, permission })
 }
 
