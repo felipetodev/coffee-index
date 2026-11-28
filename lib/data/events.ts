@@ -17,11 +17,7 @@ import {
 export const eventMediaBucket = "event-media"
 
 export type EventStatus =
-  | "draft"
-  | "pending_review"
-  | "published"
-  | "rejected"
-  | "cancelled"
+  "draft" | "pending_review" | "published" | "rejected" | "cancelled"
 
 export type EventMediaViewModel = {
   id: string
@@ -56,6 +52,8 @@ export type EventViewModel = {
   startsAt: string
   endsAt: string
   address: string
+  lat: number | null
+  lng: number | null
   externalUrl: string | null
   status: EventStatus
   createdAt: string
@@ -101,6 +99,8 @@ type EventRow = {
   starts_at: string
   ends_at: string | null
   address: string | null
+  lat: number | null
+  lng: number | null
   external_url: string | null
   status: EventStatus
   created_at: string
@@ -694,6 +694,8 @@ function mapEventRow(row: EventRow): EventViewModel {
     startsAt: row.starts_at,
     endsAt,
     address: row.address ?? "",
+    lat: row.lat,
+    lng: row.lng,
     externalUrl: row.external_url,
     status: row.status,
     createdAt: row.created_at,
@@ -759,6 +761,8 @@ const eventSelect = `
   starts_at,
   ends_at,
   address,
+  lat,
+  lng,
   external_url,
   status,
   created_at,

@@ -448,7 +448,7 @@ function CafeQuickView({ cafe }: { cafe: CafeViewModel }) {
             <div>
               <p className="text-sm font-medium">Ubicación</p>
               <CafeMap
-                addresses={cafe.addresses}
+                locations={cafe.locations}
                 className="mt-3 h-44"
                 name={cafe.name}
               />

@@ -7,32 +7,27 @@ export type CafeImage = {
 export type WorkspaceStatus = "seeded" | "active" | "suspended" | "archived"
 
 export type VerificationStatus =
-  | "unverified"
-  | "claim_pending"
-  | "verified"
-  | "rejected"
+  "unverified" | "claim_pending" | "verified" | "rejected"
 
 export type CafePublicationStatus =
-  | "draft"
-  | "pending_review"
-  | "published"
-  | "rejected"
-  | "archived"
+  "draft" | "pending_review" | "published" | "rejected" | "archived"
 
 export type SubmissionStatus = "pending" | "approved" | "rejected" | "converted"
 
 export type ClaimStatus = "pending" | "approved" | "rejected"
 
 export type EventStatus =
-  | "draft"
-  | "pending_review"
-  | "published"
-  | "rejected"
-  | "cancelled"
+  "draft" | "pending_review" | "published" | "rejected" | "cancelled"
 
 export type CafeFeatureViewModel = {
   slug: string
   label: string
+}
+
+export type MapLocation = {
+  address: string
+  lat: number | null
+  lng: number | null
 }
 
 export type CafeViewModel = {
@@ -41,6 +36,7 @@ export type CafeViewModel = {
   slug: string
   name: string
   addresses: string[]
+  locations: MapLocation[]
   commune: string
   instagram: string
   description: string

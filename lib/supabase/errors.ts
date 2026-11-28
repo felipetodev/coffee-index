@@ -1,9 +1,5 @@
 type SanitizedMetadataValue =
-  | string
-  | number
-  | boolean
-  | null
-  | SanitizedMetadataValue[]
+  string | number | boolean | null | SanitizedMetadataValue[]
 
 // TODO: Replace console.error with an observability platform
 export function logSupabaseError(

@@ -14,6 +14,7 @@ import {
 } from "@/lib/auth/workspace-policy"
 import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { eventMediaBucket } from "@/lib/data/events"
+import { geocodeAddress } from "@/lib/geocoding"
 import { slugify } from "@/lib/slug"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
@@ -99,6 +100,7 @@ export async function createWorkspaceEventAction(
     const slug = await uniqueEventSlug(values.title, eventId)
     const status = context.canPublish ? "published" : "pending_review"
     const now = new Date().toISOString()
+    const point = await geocodeAddress(values.address)
 
     const { error: eventError } = await supabase.from("events").insert({
       id: eventId,
@@ -110,6 +112,8 @@ export async function createWorkspaceEventAction(
       starts_at: startsAt.toISOString(),
       ends_at: endsAt.toISOString(),
       address: values.address,
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
       external_url: emptyToNull(values.externalUrl),
       status,
       published_at: status === "published" ? now : null,
@@ -213,9 +217,15 @@ export async function updateWorkspaceEventAction(
     const tags = uniqueList(formData.getAll("tags"))
     const { data: current } = await requireSupabaseAdmin()
       .from("events")
-      .select("slug, status")
+      .select("slug, status, address, lat, lng")
       .eq("id", eventId)
       .maybeSingle()
+    const point =
+      current?.address === values.address &&
+      current.lat != null &&
+      current.lng != null
+        ? { lat: current.lat, lng: current.lng }
+        : await geocodeAddress(values.address)
 
     const { error } = await requireSupabaseAdmin()
       .from("events")
@@ -226,6 +236,8 @@ export async function updateWorkspaceEventAction(
         starts_at: startsAt.toISOString(),
         ends_at: endsAt.toISOString(),
         address: values.address,
+        lat: point?.lat ?? null,
+        lng: point?.lng ?? null,
         external_url: emptyToNull(values.externalUrl),
         updated_at: new Date().toISOString(),
       })
