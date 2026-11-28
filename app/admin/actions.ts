@@ -15,6 +15,7 @@ import {
 import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { eventMediaBucket } from "@/lib/data/events"
 import { sendTransactionalEmail } from "@/lib/email"
+import { geocodeAddresses } from "@/lib/geocoding"
 import { slugify } from "@/lib/slug"
 import { createSocialLinkRows } from "@/lib/social-links"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
@@ -645,11 +646,15 @@ async function insertLocations(
     return
   }
 
+  const points = await geocodeAddresses(addresses, commune)
+
   await supabase.from("cafe_locations").insert(
     addresses.map((address, index) => ({
       cafe_id: cafeId,
       address,
       commune,
+      lat: points[index]?.lat ?? null,
+      lng: points[index]?.lng ?? null,
       sort_order: index,
     }))
   )

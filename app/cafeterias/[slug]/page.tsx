@@ -417,7 +417,7 @@ export default async function CafePage({ params }: CafePageProps) {
               <div className="rounded-lg border bg-muted/30 p-4">
                 <p className="text-sm font-medium">Ubicación</p>
                 <CafeMap
-                  addresses={cafe.addresses}
+                  locations={cafe.locations}
                   className="mt-4 h-48"
                   name={cafe.name}
                 />

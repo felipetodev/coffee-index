@@ -153,7 +153,13 @@ export default async function EventPage({ params }: EventPageProps) {
               <div className="rounded-lg border bg-muted/30 p-4">
                 <p className="text-sm font-medium">Ubicación</p>
                 <CafeMap
-                  addresses={[event.address]}
+                  locations={[
+                    {
+                      address: event.address,
+                      lat: event.lat,
+                      lng: event.lng,
+                    },
+                  ]}
                   className="mt-4 h-48"
                   name={event.title}
                 />
