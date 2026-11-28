@@ -26,7 +26,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["*.js", "*.mjs"],
+    files: ["**/*.js", "**/*.mjs"],
     extends: [tseslint.configs.disableTypeChecked],
   },
   eslintConfigPrettier,

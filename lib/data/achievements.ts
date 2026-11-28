@@ -477,10 +477,7 @@ async function getCafeVerifiedAt(cafeId: string) {
 
 async function countRows(
   table:
-    | "cafe_reviews"
-    | "cafe_favorites"
-    | "cafe_media"
-    | "cafe_profile_visits",
+    "cafe_reviews" | "cafe_favorites" | "cafe_media" | "cafe_profile_visits",
   cafeId: string,
   filters: {
     status?: string

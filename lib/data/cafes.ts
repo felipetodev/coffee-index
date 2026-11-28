@@ -13,6 +13,8 @@ import type {
 type CafeLocationRow = {
   address: string
   commune: string | null
+  lat: number | null
+  lng: number | null
   sort_order: number | null
 }
 
@@ -94,7 +96,7 @@ export async function getPublishedCafes(): Promise<CafeViewModel[]> {
       hours_text,
       status,
       workspaces(status, verification_status),
-      cafe_locations(address, commune, sort_order),
+      cafe_locations(address, commune, lat, lng, sort_order),
       cafe_media(storage_bucket, storage_path, alt, sort_order, status),
       cafe_features(features(slug, label)),
       cafe_tags(tags(name)),
@@ -136,7 +138,7 @@ export async function getPublishedCafeBySlug(
       hours_text,
       status,
       workspaces(status, verification_status),
-      cafe_locations(address, commune, sort_order),
+      cafe_locations(address, commune, lat, lng, sort_order),
       cafe_media(storage_bucket, storage_path, alt, sort_order, status),
       cafe_features(features(slug, label)),
       cafe_tags(tags(name)),
@@ -173,6 +175,11 @@ function mapCafeRow(row: CafeRow): CafeViewModel {
     slug: row.slug,
     name: row.name,
     addresses: locations.map((location) => location.address),
+    locations: locations.map((location) => ({
+      address: location.address,
+      lat: location.lat,
+      lng: location.lng,
+    })),
     commune: row.commune,
     instagram: instagram?.handle ?? instagram?.url ?? "",
     description: row.description,

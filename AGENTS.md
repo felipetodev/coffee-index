@@ -61,6 +61,14 @@ Cafe achievements are public, immutable milestones shown on `/cafeterias/[slug]`
 - Use `public/achievements-sprite.png` for achievement icons. It is an exact 4x2 grid; render badges as 64x64 circular crops and keep the sprite math in `components/cafe-achievements.tsx`.
 - After adding or changing achievement DB tables, keep sequential migration numbering and apply with `npx supabase db push --linked` only after confirming the dry run targets the intended linked project.
 
+## Maps and Geocoding
+
+- Maps render with Leaflet in `components/cafe-map.tsx` (client-only, loaded via dynamic `import("leaflet")`). Tiles come from `NEXT_PUBLIC_MAP_TILE_URL` (defaults to OpenStreetMap; keep the OSM attribution).
+- Never geocode in the browser or on page render. Addresses are geocoded server-side once on write (`lib/geocoding.ts`, Nominatim, max 1 req/s) and stored in `cafe_locations.lat/lng` and `events.lat/lng`. Unchanged addresses reuse stored coordinates.
+- Geocoding failures must not block saves; the map falls back to an address card when coordinates are missing.
+- Backfill missing coordinates with `node --env-file=.env.local scripts/backfill-coordinates.mjs` (dry run) and `--write`.
+- "Abrir en Google Maps" links are plain URLs (`googleMapsUrl`) and need no API key.
+
 ## Roles and Permissions
 
 Production currently uses Clerk's built-in organization roles because custom

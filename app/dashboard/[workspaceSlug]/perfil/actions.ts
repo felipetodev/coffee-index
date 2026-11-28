@@ -14,6 +14,7 @@ import {
   socialUrl,
 } from "@/lib/social-links"
 import { evaluateCafeAchievements } from "@/lib/data/achievements"
+import { geocodeAddresses, type GeoPoint } from "@/lib/geocoding"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 export type WorkspaceProfileActionState = {
@@ -136,6 +137,20 @@ async function replaceLocations(
 ) {
   const supabase = requireSupabaseAdmin()
 
+  const { data: existing } = await supabase
+    .from("cafe_locations")
+    .select("address, lat, lng")
+    .eq("cafe_id", cafeId)
+  const known = new Map<string, GeoPoint>()
+
+  for (const row of existing ?? []) {
+    if (row.lat != null && row.lng != null) {
+      known.set(row.address, { lat: row.lat, lng: row.lng })
+    }
+  }
+
+  const points = await geocodeAddresses(addresses, commune, known)
+
   const { error: deleteError } = await supabase
     .from("cafe_locations")
     .delete()
@@ -150,6 +165,8 @@ async function replaceLocations(
       cafe_id: cafeId,
       address,
       commune,
+      lat: points[index]?.lat ?? null,
+      lng: points[index]?.lng ?? null,
       sort_order: index,
     }))
   )
