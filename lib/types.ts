@@ -1,6 +1,5 @@
 export type CafeImage = {
   label: string
-  href?: string
   src?: string
 }
 

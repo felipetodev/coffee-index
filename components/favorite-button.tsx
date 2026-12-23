@@ -1,51 +1,36 @@
 "use client"
 
-import { useActionState, useEffect, useState } from "react"
+import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { HeartIcon, HeartOff } from "lucide-react"
+import { HeartIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  toggleCafeFavoriteAction,
-  type FavoriteActionState,
-} from "@/app/cafeterias/[slug]/actions"
+import { toggleCafeFavoriteAction } from "@/app/cafeterias/[slug]/actions"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-
-const favoriteInitialState: FavoriteActionState = {}
 
 export function FavoriteButton({
   cafeId,
   className,
   initialFavorite,
   isSignedIn,
-  children,
 }: {
   cafeId?: string
   className?: string
   initialFavorite: boolean
   isSignedIn: boolean
-  children?: React.ReactNode
 }) {
-  const [isHovered, setIsHovered] = useState(false)
-  const [state, formAction, isPending] = useActionState(
-    toggleCafeFavoriteAction,
-    favoriteInitialState
-  )
   const router = useRouter()
-  const isFavorite = state.isFavorite ?? initialFavorite
+  const [isPending, startTransition] = useTransition()
+  const [isFavorite, setIsFavorite] = useState(initialFavorite)
+  const [serverFavorite, setServerFavorite] = useState(initialFavorite)
 
-  useEffect(() => {
-    if (state.error) {
-      toast.error(state.error)
-    }
-
-    if (state.success) {
-      toast.success(state.success)
-      router.refresh()
-    }
-  }, [router, state.error, state.success])
+  // The server is the source of truth once it sends a new value.
+  if (serverFavorite !== initialFavorite) {
+    setServerFavorite(initialFavorite)
+    setIsFavorite(initialFavorite)
+  }
 
   if (!cafeId) return null
 
@@ -68,73 +53,56 @@ export function FavoriteButton({
     )
   }
 
-  if (children) {
-    return (
-      <FavoriteFormWrapper cafeId={cafeId} formAction={formAction}>
-        <Button
-          aria-label={
-            isFavorite ? "Quitar de favoritos" : "Guardar en favoritos"
-          }
-          aria-pressed={isFavorite}
-          className={className}
-          disabled={isPending}
-          size="sm"
-          title="Favorito"
-          variant="outline"
-          type="submit"
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          {isHovered ? (
-            <HeartOff
-              data-icon="inline-start"
-              className={`${isFavorite ? "fill-red-500 text-red-500" : ""}`}
-            />
-          ) : (
-            <HeartIcon
-              data-icon="inline-start"
-              className={`${isFavorite ? "fill-red-500 text-red-500" : ""}`}
-            />
-          )}
-          {children}
-        </Button>
-      </FavoriteFormWrapper>
-    )
+  // Feedback lives here and not in an effect: in the favorites view the card
+  // unmounts as soon as it is removed.
+  function toggle(id: string) {
+    startTransition(async () => {
+      const formData = new FormData()
+      formData.set("cafeId", id)
+      // One toast per cafe, so an outdated "Deshacer" never stays around.
+      const toastId = `favorite-${id}`
+
+      try {
+        const result = await toggleCafeFavoriteAction({}, formData)
+
+        if (result.error) {
+          toast.error(result.error, { id: toastId, action: undefined })
+          return
+        }
+
+        setIsFavorite(result.isFavorite ?? false)
+        toast.success(result.success, {
+          id: toastId,
+          duration: result.isFavorite ? undefined : 7000,
+          action: result.isFavorite
+            ? undefined
+            : { label: "Deshacer", onClick: () => toggle(id) },
+        })
+        router.refresh()
+      } catch {
+        toast.error("No pudimos actualizar tus favoritos. Intenta de nuevo.", {
+          id: toastId,
+          action: undefined,
+        })
+      }
+    })
   }
 
   return (
-    <FavoriteFormWrapper cafeId={cafeId} formAction={formAction}>
-      <Button
-        aria-label={isFavorite ? "Quitar de favoritos" : "Guardar en favoritos"}
-        aria-pressed={isFavorite}
-        className={cn(favoriteButtonClassName, className)}
-        disabled={isPending}
-        size="icon"
-        title="Favorito"
-        type="submit"
-        variant="ghost"
-      >
-        <HeartIcon
-          className={cn("size-5", isFavorite && "fill-red-500 text-red-500")}
-        />
-      </Button>
-    </FavoriteFormWrapper>
-  )
-}
-
-function FavoriteFormWrapper({
-  cafeId,
-  formAction,
-  children,
-}: {
-  cafeId: string
-  formAction: (payload: FormData) => void
-  children: React.ReactNode
-}) {
-  return (
-    <form action={formAction}>
-      <input name="cafeId" type="hidden" value={cafeId} />
-      {children}
-    </form>
+    <Button
+      aria-label={isFavorite ? "Quitar de favoritos" : "Guardar en favoritos"}
+      aria-pressed={isFavorite}
+      className={cn(favoriteButtonClassName, className)}
+      disabled={isPending}
+      onClick={() => toggle(cafeId)}
+      size="icon"
+      title="Favorito"
+      type="button"
+      variant="ghost"
+    >
+      <HeartIcon
+        className={cn("size-5", isFavorite && "fill-red-500 text-red-500")}
+      />
+    </Button>
   )
 }

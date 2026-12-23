@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useMemo, useState } from "react"
 import { ImagesIcon } from "lucide-react"
 
@@ -26,7 +25,6 @@ import type { CafeImage } from "@/lib/types"
 type CafeGalleryProps = {
   name: string
   images: CafeImage[]
-  className?: string
   itemClassName?: string
   showAllPhotosCta?: boolean
   loadImageEager?: boolean
@@ -35,7 +33,6 @@ type CafeGalleryProps = {
 export function CafeGallery({
   name,
   images,
-  className,
   itemClassName,
   showAllPhotosCta = false,
   loadImageEager,
@@ -45,32 +42,17 @@ export function CafeGallery({
 
   return (
     <div className="relative">
-      <Carousel className={className} opts={{ align: "start" }}>
+      <Carousel opts={{ align: "start" }}>
         <CarouselContent>
           {galleryImages.map((image, index) => (
             <CarouselItem key={image.src ?? image.label}>
-              {image.href ? (
-                <Link
-                  className="block focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  href={image.href}
-                >
-                  <CafeVisual
-                    className={itemClassName}
-                    label={image.label}
-                    name={name}
-                    src={image.src}
-                    loading={loadImageEager && index === 0 ? "eager" : "lazy"}
-                  />
-                </Link>
-              ) : (
-                <CafeVisual
-                  className={itemClassName}
-                  label={image.label}
-                  name={name}
-                  src={image.src}
-                  loading={loadImageEager && index === 0 ? "eager" : "lazy"}
-                />
-              )}
+              <CafeVisual
+                className={itemClassName}
+                label={image.label}
+                name={name}
+                src={image.src}
+                loading={loadImageEager && index === 0 ? "eager" : "lazy"}
+              />
             </CarouselItem>
           ))}
         </CarouselContent>
