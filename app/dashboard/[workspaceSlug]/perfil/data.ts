@@ -1,6 +1,7 @@
 import "server-only"
 
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
+import type { VerificationStatus } from "@/lib/types"
 
 export type WorkspaceProfileData = {
   workspace: {
@@ -25,6 +26,7 @@ export type WorkspaceProfileData = {
     otherSocial: string
     features: string[]
     tags: string[]
+    verificationStatus: VerificationStatus
   }
 }
 
@@ -32,6 +34,7 @@ type WorkspaceCafeRow = {
   id: string
   slug: string
   name: string
+  verification_status: VerificationStatus
   cafes:
     | {
         id: string
@@ -89,6 +92,7 @@ export async function getWorkspaceProfileData(
       id,
       slug,
       name,
+      verification_status,
       cafes(
         id,
         slug,
@@ -150,6 +154,7 @@ export async function getWorkspaceProfileData(
       tags: (cafe.cafe_tags ?? [])
         .map((item) => item.tags?.name)
         .filter((tag): tag is string => Boolean(tag)),
+      verificationStatus: workspace.verification_status,
     },
   }
 }

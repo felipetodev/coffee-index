@@ -1,20 +1,14 @@
 import Link from "next/link"
 import { auth } from "@clerk/nextjs/server"
-import { ExternalLinkIcon } from "lucide-react"
+import { ArrowUpRightIcon, BadgeCheckIcon } from "lucide-react"
 import { redirect } from "next/navigation"
 
-import { Button } from "@/components/ui/button"
+import { getWorkspaceSummary } from "@/app/dashboard/[workspaceSlug]/data"
+import { WorkspaceNav } from "@/app/dashboard/[workspaceSlug]/workspace-nav"
 import {
   hasWorkspacePermission,
   workspacePermissions,
 } from "@/lib/auth/workspace-policy"
-
-const workspaceLinks = [
-  ["Perfil", "perfil"],
-  ["Fotos", "fotos"],
-  ["Eventos", "eventos"],
-  ["Equipo", "equipo"],
-] as const
 
 export default async function WorkspaceLayout({
   children,
@@ -34,44 +28,34 @@ export default async function WorkspaceLayout({
     redirect("/dashboard")
   }
 
+  const workspace = await getWorkspaceSummary(workspaceSlug)
+
   return (
     <main className="min-h-svh bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <header className="flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">
-              Workspace
-            </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <h1 className="text-3xl font-medium tracking-tight">
-                {workspaceSlug}
-              </h1>
-              <Button
-                aria-label="Ver ficha pública"
-                nativeButton={false}
-                render={<Link href={`/cafeterias/${workspaceSlug}`} />}
-                size="icon-sm"
-                variant="ghost"
-              >
-                <ExternalLinkIcon className="size-3.5" />
-              </Button>
-            </div>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-5 pb-12 sm:px-6 lg:px-8">
+        <header className="flex flex-col gap-4 border-b">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="flex min-w-0 items-center gap-1.5 text-lg font-medium tracking-tight">
+              <span className="truncate">
+                {workspace?.name ?? workspaceSlug}
+              </span>
+              {workspace?.isVerified && (
+                <BadgeCheckIcon
+                  aria-label="Verificado"
+                  className="size-5 shrink-0 fill-[#3295F6] text-white"
+                  role="img"
+                />
+              )}
+            </h1>
+            <Link
+              className="flex h-10 shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+              href={`/cafeterias/${workspace?.cafeSlug ?? workspaceSlug}`}
+            >
+              Ver ficha
+              <ArrowUpRightIcon className="size-4" />
+            </Link>
           </div>
-          <nav className="flex gap-2 overflow-x-auto">
-            {workspaceLinks.map(([label, segment]) => (
-              <Button
-                key={segment}
-                nativeButton={false}
-                render={
-                  <Link href={`/dashboard/${workspaceSlug}/${segment}`} />
-                }
-                variant="outline"
-                size="sm"
-              >
-                {label}
-              </Button>
-            ))}
-          </nav>
+          <WorkspaceNav workspaceSlug={workspaceSlug} />
         </header>
         {children}
       </div>

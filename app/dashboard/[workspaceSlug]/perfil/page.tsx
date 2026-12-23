@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation"
 
-import { WorkspaceProfileForm } from "@/app/dashboard/[workspaceSlug]/perfil/workspace-profile-form"
+import { getWorkspacePhotosData } from "@/app/dashboard/[workspaceSlug]/fotos/data"
+import { CafeProfileManager } from "@/app/dashboard/[workspaceSlug]/perfil/cafe-profile-manager"
+import { getWorkspaceCapabilities } from "@/lib/auth/workspace-policy"
 import { getWorkspaceProfileData } from "./data"
 
 export const dynamic = "force-dynamic"
@@ -12,11 +14,23 @@ export default async function WorkspaceProfilePage({
   params: Promise<{ workspaceSlug: string }>
 }) {
   const { workspaceSlug } = await params
-  const data = await getWorkspaceProfileData(workspaceSlug)
+  const [data, media, capabilities] = await Promise.all([
+    getWorkspaceProfileData(workspaceSlug),
+    getWorkspacePhotosData(workspaceSlug),
+    getWorkspaceCapabilities(workspaceSlug),
+  ])
 
-  if (!data) {
+  if (!data || !media) {
     notFound()
   }
 
-  return <WorkspaceProfileForm data={data} />
+  return (
+    <CafeProfileManager
+      canEditProfile={capabilities.canEditProfile}
+      canManageMedia={capabilities.canManageMedia}
+      photos={media.photos}
+      profile={data.cafe}
+      workspaceSlug={data.workspace.slug}
+    />
+  )
 }

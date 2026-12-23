@@ -11,6 +11,7 @@ import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
 import { cafeMediaBucket } from "./data"
+import { maxPhotosPerWorkspace, maxPhotoSizeBytes } from "./photo-rules"
 
 export type PhotoActionState = {
   error?: string
@@ -46,8 +47,6 @@ type CafeMediaRecord = {
     | null
 }
 
-const maxPhotosPerWorkspace = 3
-const maxPhotoSizeBytes = 5 * 1024 * 1024 // 5 MB
 const allowedImageTypes = new Map([
   ["image/jpeg", "jpg"],
   ["image/png", "png"],
@@ -131,7 +130,7 @@ export async function uploadWorkspacePhotosAction(
     await evaluateCafeAchievements(context.cafeId)
     revalidatePhotoPaths(context)
 
-    return { success: "Fotos subidas y publicadas." }
+    return { success: "Foto agregada." }
   } catch (error) {
     return { error: readableError(error) }
   }
@@ -234,7 +233,7 @@ export async function updateWorkspacePhotoMetaAction(
       workspaceSlug: cafe.workspaces?.slug ?? "",
     })
 
-    return { success: "Texto alternativo actualizado." }
+    return { success: "Descripción de la foto guardada." }
   } catch (error) {
     return { error: readableError(error) }
   }
@@ -402,7 +401,7 @@ function revalidatePhotoPaths(context: WorkspaceAccessContext) {
   }
 
   if (context.workspaceSlug) {
-    revalidatePath(`/dashboard/${context.workspaceSlug}/fotos`)
+    revalidatePath(`/dashboard/${context.workspaceSlug}/perfil`)
   }
 }
 

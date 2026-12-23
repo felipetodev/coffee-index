@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
+import type { CafeProfileValues } from "@/app/dashboard/[workspaceSlug]/perfil/cafe-profile"
 import {
   requireWorkspacePermission,
   workspacePermissions,
@@ -28,55 +29,48 @@ type WorkspaceAccessContext = {
   workspaceSlug: string
 }
 
-const profileSchema = z.object({
-  workspaceSlug: z.string().trim().min(1),
-  commune: z.string().trim().min(2),
-  description: z.string().trim().min(2).max(10000),
-  hoursText: z.string().trim().optional(),
-  contactEmail: z.union([z.email(), z.literal("")]).optional(),
-  contactPhone: z.string().trim().optional(),
-  addresses: z.string().trim().min(5),
-  website: z.union([z.url(), z.literal("")]).optional(),
-  tiktok: z.string().trim().optional(),
-  x: z.string().trim().optional(),
-  otherSocial: z.string().trim().optional(),
-})
+const words = z.array(z.string().trim().min(1).max(80)).max(40)
 
-export async function updateWorkspaceProfileAction(
-  _previousState: WorkspaceProfileActionState,
-  formData: FormData
+const changesSchema = z
+  .strictObject({
+    commune: z.string().trim().min(2).max(120),
+    addresses: z.array(z.string().trim().min(5).max(300)).min(1).max(30),
+    description: z.string().trim().min(2).max(10000),
+    hoursText: z.string().trim().max(2000),
+    contactEmail: z.union([z.email(), z.literal("")]),
+    contactPhone: z.string().trim().max(60),
+    website: z.union([z.url({ protocol: /^https?$/ }), z.literal("")]),
+    tiktok: z.string().trim().max(300),
+    x: z.string().trim().max(300),
+    otherSocial: z.string().trim().max(500),
+    features: words,
+    tags: words,
+  })
+  .partial()
+  // Locations store both, so one without the other would leave them out of sync.
+  .refine(
+    (changes) =>
+      (changes.addresses === undefined) === (changes.commune === undefined)
+  )
+
+/** Saves only the values it receives; the rest of the profile stays as is. */
+export async function updateCafeProfileAction(
+  workspaceSlug: string,
+  changes: Partial<CafeProfileValues>
 ): Promise<WorkspaceProfileActionState> {
   try {
-    const parsed = profileSchema.safeParse({
-      workspaceSlug: formData.get("workspaceSlug"),
-      commune: formData.get("commune"),
-      description: formData.get("description"),
-      hoursText: formData.get("hoursText"),
-      contactEmail: formData.get("contactEmail"),
-      contactPhone: formData.get("contactPhone"),
-      addresses: formData.get("addresses"),
-      website: formData.get("website"),
-      tiktok: formData.get("tiktok"),
-      x: formData.get("x"),
-      otherSocial: formData.get("otherSocial"),
-    })
+    const slug = z.string().trim().min(1).safeParse(workspaceSlug)
+    const parsed = changesSchema.safeParse(changes)
 
-    if (!parsed.success) {
-      return { error: "Revisa los campos antes de guardar el perfil." }
+    if (!slug.success || !parsed.success) {
+      return { error: "Revisa los datos antes de guardar." }
     }
 
     const values = parsed.data
-    const context = await requireWorkspaceProfileManager(values.workspaceSlug)
-    const addresses = splitLines(values.addresses)
-
-    if (addresses.length === 0) {
-      return { error: "Agrega al menos una dirección." }
-    }
-
-    const features = uniqueList(formData.getAll("features"))
-    const tags = uniqueList(formData.getAll("tags"))
+    const context = await requireWorkspaceProfileManager(slug.data)
     const supabase = requireSupabaseAdmin()
 
+    // Undefined columns are left out of the request, so they are not touched.
     const { error: cafeError } = await supabase
       .from("cafes")
       .update({
@@ -94,15 +88,14 @@ export async function updateWorkspaceProfileAction(
     }
 
     await Promise.all([
-      replaceLocations(context.cafeId, addresses, values.commune),
-      replaceSocialLinks(context.cafeId, {
-        website: values.website,
-        tiktok: values.tiktok,
-        x: values.x,
-        otherSocial: values.otherSocial,
-      }),
-      replaceFeatures(context.cafeId, features),
-      replaceTags(context.cafeId, tags),
+      values.addresses && values.commune
+        ? replaceLocations(context.cafeId, values.addresses, values.commune)
+        : null,
+      replaceSocialLinks(context.cafeId, values),
+      values.features
+        ? replaceFeatures(context.cafeId, uniqueList(values.features))
+        : null,
+      values.tags ? replaceTags(context.cafeId, uniqueList(values.tags)) : null,
     ])
 
     await evaluateCafeAchievements(context.cafeId)
@@ -185,13 +178,24 @@ async function replaceSocialLinks(
     otherSocial?: string
   }
 ) {
+  const platforms = [
+    values.website === undefined ? null : "website",
+    values.tiktok === undefined ? null : "tiktok",
+    values.x === undefined ? null : "x",
+    values.otherSocial === undefined ? null : "other",
+  ].filter((platform) => platform !== null)
+
+  if (platforms.length === 0) {
+    return
+  }
+
   const supabase = requireSupabaseAdmin()
 
   const { error: deleteError } = await supabase
     .from("cafe_social_links")
     .delete()
     .eq("cafe_id", cafeId)
-    .in("platform", ["website", "tiktok", "x", "other"])
+    .in("platform", platforms)
 
   if (deleteError) {
     throw new Error(deleteError.message)
@@ -336,22 +340,11 @@ function requireSupabaseAdmin() {
   return supabase
 }
 
-function splitLines(value: string) {
-  return value
-    .split("\n")
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
-function uniqueList(values: FormDataEntryValue[]) {
+function uniqueList(values: string[]) {
   const seen = new Set<string>()
   const result: string[] = []
 
   for (const value of values) {
-    if (typeof value !== "string") {
-      continue
-    }
-
     const label = value.trim()
     const slug = slugify(label)
 
@@ -366,10 +359,8 @@ function uniqueList(values: FormDataEntryValue[]) {
   return result
 }
 
-function emptyToNull(value?: string) {
-  const trimmed = value?.trim()
-
-  return trimmed ? trimmed : null
+function emptyToNull(value: string | undefined) {
+  return value === "" ? null : value
 }
 
 function readableError(error: unknown) {
