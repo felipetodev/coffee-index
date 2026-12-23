@@ -1,19 +1,19 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
-import { CoffeeIcon, LocateFixedIcon, SearchIcon } from "lucide-react"
-import { toast } from "sonner"
+import { useMemo, useRef } from "react"
+import { XIcon } from "lucide-react"
 
-import { AuthControls } from "@/components/auth-controls"
 import { CafeCard } from "@/components/cafe-card"
+import { CafeFilterBar } from "@/components/cafe-filter-bar"
 import { CafeGallery } from "@/components/cafe-gallery"
+import { CafePlanTable } from "@/components/cafe-plan-table"
 import { FavoriteButton } from "@/components/favorite-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { isVerifiedCafe } from "@/lib/cafe-order"
-import { nearestLocationMeters, type Coordinates } from "@/lib/distance"
+import { useCafeCatalog, type CafeCatalogState } from "@/hooks/use-cafe-catalog"
+import { getCafePlan } from "@/lib/cafe-plans"
+import { formatCafeCount } from "@/lib/cafe-search"
 import type { CafeViewModel } from "@/lib/types"
 
 type CafeCatalogProps = {
@@ -30,75 +30,14 @@ export function CafeCatalog({
   favoriteCafeIds = [],
   isSignedIn = false,
 }: CafeCatalogProps) {
-  const [query, setQuery] = useState("")
-  const [commune, setCommune] = useState("Todas")
-  const [selectedFeature, setSelectedFeature] = useState("Todas")
-  const [origin, setOrigin] = useState<Coordinates | null>(null)
-  const [isLocating, setIsLocating] = useState(false)
-  const [hasInteracted, setHasInteracted] = useState(false)
-  // Every server render reshuffles, and saving a favorite triggers one. Keep the
-  // first order so cards do not jump while the visitor is browsing.
-  const [initialOrder] = useState(
-    () => new Map(cafes.map((cafe, index) => [cafe.slug, index]))
-  )
+  const mainRef = useRef<HTMLElement>(null)
+  const cupsRef = useRef<HTMLDivElement>(null)
+  const catalog = useCafeCatalog(cafes, showResultsStart)
+  const { results, isFiltered, isNearby, hasInteracted, clear } = catalog
   const favoriteCafeIdSet = useMemo(
     () => new Set(favoriteCafeIds),
     [favoriteCafeIds]
   )
-
-  const distances = useMemo(
-    () =>
-      new Map(
-        origin
-          ? cafes.map((cafe) => [
-              cafe.slug,
-              nearestLocationMeters(origin, cafe.locations),
-            ])
-          : []
-      ),
-    [cafes, origin]
-  )
-
-  const orderedCafes = useMemo(() => {
-    const position = (cafe: CafeViewModel) =>
-      initialOrder.get(cafe.slug) ?? initialOrder.size
-    const distance = (cafe: CafeViewModel) =>
-      distances.get(cafe.slug) ?? Number.MAX_SAFE_INTEGER
-
-    return [...cafes].sort(
-      (a, b) =>
-        Number(isVerifiedCafe(b)) - Number(isVerifiedCafe(a)) ||
-        distance(a) - distance(b) ||
-        position(a) - position(b)
-    )
-  }, [cafes, distances, initialOrder])
-
-  const filteredCafes = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-
-    return orderedCafes.filter((cafe) => {
-      const matchesCommune = commune === "Todas" || cafe.commune === commune
-      const matchesFeature =
-        selectedFeature === "Todas" ||
-        cafe.features.some((feature) => feature.slug === selectedFeature)
-      const matchesQuery =
-        normalizedQuery.length === 0 ||
-        [
-          cafe.name,
-          cafe.commune,
-          cafe.instagram,
-          cafe.addresses.join(" "),
-          cafe.features.map((feature) => feature.label).join(" "),
-          cafe.tags.join(" "),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedQuery)
-
-      return matchesCommune && matchesFeature && matchesQuery
-    })
-  }, [orderedCafes, commune, query, selectedFeature])
-
   const favoriteCafes = useMemo(
     () =>
       cafes
@@ -107,187 +46,83 @@ export function CafeCatalog({
     [cafes, favoriteCafeIdSet]
   )
 
-  const communes = useMemo(
-    () =>
-      Array.from(new Set(cafes.map((cafe) => cafe.commune))).sort((a, b) =>
-        a.localeCompare(b, "es")
-      ),
-    [cafes]
-  )
-
-  const features = useMemo(
-    () =>
-      Array.from(
-        new Map(
-          cafes.flatMap((cafe) =>
-            cafe.features.map((feature) => [feature.slug, feature] as const)
-          )
-        ).values()
-      ).sort((a, b) => a.label.localeCompare(b.label, "es")),
-    [cafes]
-  )
-
-  function toggleNearby() {
-    setHasInteracted(true)
-
-    if (origin) {
-      setOrigin(null)
-      return
+  // The filter bar follows the scroll, so filters can change from the middle
+  // of the list. Go back to the first result instead of leaving the visitor lost.
+  function showResultsStart() {
+    const main = mainRef.current
+    if (main && main.getBoundingClientRect().top < 0) {
+      main.scrollIntoView({ behavior: "instant", block: "start" })
     }
-
-    if (!navigator.geolocation) {
-      toast.error("Tu navegador no permite compartir la ubicación.")
-      return
-    }
-
-    setIsLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setOrigin({ lat: coords.latitude, lng: coords.longitude })
-        setIsLocating(false)
-      },
-      () => {
-        toast.error(
-          "No pudimos obtener tu ubicación. Revisa el permiso o filtra por comuna."
-        )
-        setIsLocating(false)
-      },
-      { maximumAge: 5 * 60 * 1000, timeout: 10_000 }
-    )
   }
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className="border-b bg-background/95">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-5 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <CoffeeIcon />
-              The Coffee Index
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              {canAddLocal && (
-                <Button
-                  className="h-10 rounded-full px-4"
-                  nativeButton={false}
-                  render={<Link href="/anade-tu-local" />}
-                  variant="ghost"
-                  size="sm"
-                >
-                  Añade tu local
-                </Button>
-              )}
-              <AuthControls />
-            </div>
-          </div>
+      <CafePlanTable
+        canAddLocal={canAddLocal}
+        catalog={catalog}
+        cupsRef={cupsRef}
+      />
 
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-2xl">
-              <h1 className="mt-2 text-3xl font-medium tracking-tight sm:text-4xl">
-                The index of specialty coffee culture in Chile.
-              </h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-                Cafeterías, barras y tostadores para guardar, visitar y volver a
-                encontrar
-              </p>
-            </div>
-            <div className="w-fit rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-              {cafes.length} lugares recomendados
-            </div>
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-[minmax(20rem,1fr)_minmax(0,auto)] lg:items-center">
-            <label className="relative block">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="cafe-search-input"
-                className="h-11 pl-9"
-                placeholder="Buscar por cafetería, comuna, dirección o estilo"
-                value={query}
-                onChange={(event) => {
-                  setHasInteracted(true)
-                  setQuery(event.target.value)
-                }}
-              />
-            </label>
-            <div className="flex gap-2 overflow-x-auto pb-1 lg:pb-0">
-              <Button
-                aria-pressed={Boolean(origin)}
-                disabled={isLocating}
-                onClick={toggleNearby}
-                size="sm"
-                variant={origin ? "default" : "outline"}
-              >
-                <LocateFixedIcon data-icon="inline-start" />
-                {isLocating ? "Buscando…" : "Cerca de mí"}
-              </Button>
-              {["Todas", ...communes].map((item) => (
-                <Button
-                  key={item}
-                  variant={commune === item ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => {
-                    setHasInteracted(true)
-                    setCommune(item)
-                  }}
-                >
-                  {item}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {[{ slug: "Todas", label: "Todas" }, ...features].map((feature) => (
-              <Button
-                key={feature.slug}
-                variant={
-                  selectedFeature === feature.slug ? "default" : "outline"
-                }
-                size="sm"
-                onClick={() => {
-                  setHasInteracted(true)
-                  setSelectedFeature(feature.slug)
-                }}
-              >
-                {feature.label}
-              </Button>
-            ))}
-          </div>
+      {/* Overlaps the edge of the table, then sticks to the top. */}
+      <div className="pointer-events-none sticky top-3 z-30 -mt-7 px-4">
+        <div className="pointer-events-auto mx-auto max-w-2xl">
+          <CafeFilterBar catalog={catalog} cupsRef={cupsRef} />
         </div>
-      </header>
+      </div>
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
-        {favoriteCafes.length > 0 && (
+      {/* Tall enough to always scroll the table out and land under the bar. */}
+      <main
+        className="mx-auto flex min-h-svh w-full max-w-7xl flex-1 scroll-mt-7 flex-col gap-8 px-4 pt-12 pb-8 sm:px-6 lg:px-8"
+        ref={mainRef}
+      >
+        {/* Favorites would push the results the visitor just asked for. */}
+        {favoriteCafes.length > 0 && !isFiltered && !isNearby && (
           <FavoriteCafesCarousel
             cafes={favoriteCafes}
             isSignedIn={isSignedIn}
           />
         )}
 
-        <section className="grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
-          <div>
-            <h2 className="text-xl font-medium tracking-tight">
-              {filteredCafes.length} resultados
+        <section className="flex flex-col gap-5">
+          <div className="flex min-h-8 items-center justify-between gap-4">
+            <h2
+              aria-live="polite"
+              className="text-xl font-medium tracking-tight text-balance tabular-nums"
+            >
+              {describeResults(catalog)}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Usa los filtros para encontrar cafés tranquilos, con brunch, aptos
-              para trabajar o simplemente pasar un buen rato
-            </p>
+            {(isFiltered || isNearby) && (
+              <Button
+                className="shrink-0"
+                onClick={clear}
+                size="sm"
+                variant="outline"
+              >
+                <XIcon data-icon="inline-start" />
+                Limpiar
+              </Button>
+            )}
           </div>
-        </section>
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredCafes.map((cafe, index) => (
-            <CafeCard
-              animateEntrance={!hasInteracted}
-              cafe={cafe}
-              distance={distances.get(cafe.slug) ?? null}
-              index={index}
-              isFavorite={Boolean(cafe.id && favoriteCafeIdSet.has(cafe.id))}
-              isSignedIn={isSignedIn}
-              key={cafe.slug}
-            />
-          ))}
+          {results.length === 0 ? (
+            <EmptyResults catalog={catalog} />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {results.map(({ cafe, distance }, index) => (
+                <CafeCard
+                  animateEntrance={!hasInteracted}
+                  cafe={cafe}
+                  distance={distance}
+                  index={index}
+                  isFavorite={Boolean(
+                    cafe.id && favoriteCafeIdSet.has(cafe.id)
+                  )}
+                  isSignedIn={isSignedIn}
+                  key={cafe.slug}
+                />
+              ))}
+            </div>
+          )}
         </section>
       </main>
 
@@ -314,6 +149,67 @@ export function CafeCatalog({
           </a>
         </div>
       </footer>
+    </div>
+  )
+}
+
+/** "11 cafés para trabajar en Providencia" */
+function describeResults({ filters, results, isNearby }: CafeCatalogState) {
+  const names = new Intl.ListFormat("es", { type: "conjunction" })
+  const parts = [formatCafeCount(results.length)]
+
+  if (filters.plans.length > 0) {
+    parts.push(
+      `para ${names.format(filters.plans.map((id) => getCafePlan(id).phrase))}`
+    )
+  }
+  if (filters.zones.length > 0) {
+    parts.push(`en ${names.format(filters.zones)}`)
+  }
+  if (filters.query.trim()) parts.push(`con “${filters.query.trim()}”`)
+  if (isNearby) parts.push("cerca de ti")
+
+  return parts.join(" ")
+}
+
+/** Offers to remove exactly the filter in the way, and what it brings back. */
+function EmptyResults({ catalog }: { catalog: CafeCatalogState }) {
+  const { filters, count, update, clear } = catalog
+  const relaxations = [
+    ...(filters.query.trim()
+      ? [{ label: `“${filters.query.trim()}”`, changes: { query: "" } }]
+      : []),
+    ...filters.plans.map((id) => ({
+      label: getCafePlan(id).label,
+      changes: { plans: filters.plans.filter((plan) => plan !== id) },
+    })),
+    ...(filters.zones.length > 0
+      ? [{ label: filters.zones.join(", "), changes: { zones: [] } }]
+      : []),
+  ]
+    .map((option) => ({ ...option, total: count(option.changes) }))
+    .filter((option) => option.total > 0)
+
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed px-4 py-16 text-center">
+      <p className="max-w-sm text-sm leading-6 text-muted-foreground">
+        Ningún café calza con todo eso. Prueba quitando un filtro.
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        {relaxations.map((option) => (
+          <Button
+            key={option.label}
+            onClick={() => update(option.changes)}
+            variant="outline"
+          >
+            Quitar {option.label}
+            <span className="text-muted-foreground tabular-nums">
+              {option.total}
+            </span>
+          </Button>
+        ))}
+        <Button onClick={clear}>Ver todos</Button>
+      </div>
     </div>
   )
 }
