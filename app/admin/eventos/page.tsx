@@ -132,5 +132,6 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-CL", {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: "America/Santiago",
   }).format(new Date(value))
 }
