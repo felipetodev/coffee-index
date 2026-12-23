@@ -2,7 +2,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeftIcon } from "lucide-react"
 
-import { CafeReviewForm } from "@/app/cafeterias/[slug]/cafe-engagement"
+import { CafeReviewForm } from "@/app/cafeterias/[slug]/cafe-review-form"
 import { Button } from "@/components/ui/button"
 import { getPublishedCafeBySlug } from "@/lib/data/cafes"
 import { getViewerCafeState } from "@/lib/data/reviews"

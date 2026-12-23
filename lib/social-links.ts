@@ -1,4 +1,4 @@
-import type { CafeSubmissionPayload } from "@/lib/types"
+import type { CafeSubmissionPayload, CafeViewModel } from "@/lib/types"
 
 export function normalizeSocialHandle(value: string) {
   const trimmedValue = value.trim()
@@ -56,6 +56,26 @@ export function socialUrl(
 
 export function instagramUrl(handle: string) {
   return `https://instagram.com/${handle.replace("@", "")}`
+}
+
+export type CafeLink = { label: string; url: string }
+
+/** Where else to find the cafe: Instagram first, then its website and others. */
+export function getCafeLinks(cafe: CafeViewModel): CafeLink[] {
+  const handle = normalizeSocialHandle(cafe.instagram)
+  const others = (cafe.socialLinks ?? []).filter(
+    (link) => link.platform !== "instagram" && link.url
+  )
+  return [
+    ...(handle ? [{ label: `@${handle}`, url: instagramUrl(handle) }] : []),
+    ...others.map((link) => ({
+      label:
+        link.platform === "website"
+          ? "Sitio web"
+          : (link.label ?? link.platform),
+      url: link.url,
+    })),
+  ]
 }
 
 export function createSocialLinkRows(

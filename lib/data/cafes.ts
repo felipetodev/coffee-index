@@ -1,5 +1,6 @@
 import "server-only"
 
+import { nearestLocationMeters } from "@/lib/distance"
 import { logSupabaseError } from "@/lib/supabase/errors"
 import { createPublicSupabaseClient } from "@/lib/supabase/server"
 import type {
@@ -158,6 +159,45 @@ export async function getPublishedCafeBySlug(
   }
 
   return mapCafeRow(data as unknown as CafeRow)
+}
+
+export type NearbyCafe = {
+  slug: string
+  name: string
+  photo?: string
+  hoursText?: string | null
+  /** Straight line. */
+  meters: number
+}
+
+const nearbyMaxMeters = 2500
+const nearbyLimit = 6
+
+/** The closest cafes to walk to, nearest first. */
+export async function getNearbyCafes(
+  cafe: CafeViewModel
+): Promise<NearbyCafe[]> {
+  const origin = cafe.locations.find(
+    (location) => location.lat != null && location.lng != null
+  )
+  if (origin?.lat == null || origin.lng == null) return []
+  const { lat, lng } = origin
+
+  return (await getPublishedCafes())
+    .filter((option) => option.slug !== cafe.slug)
+    .flatMap((option) => {
+      const meters = nearestLocationMeters({ lat, lng }, option.locations)
+      if (meters === null || meters > nearbyMaxMeters) return []
+      return {
+        slug: option.slug,
+        name: option.name,
+        photo: option.imagePlaceholders.find((image) => image.src)?.src,
+        hoursText: option.hoursText,
+        meters,
+      }
+    })
+    .sort((a, b) => a.meters - b.meters)
+    .slice(0, nearbyLimit)
 }
 
 function mapCafeRow(row: CafeRow): CafeViewModel {

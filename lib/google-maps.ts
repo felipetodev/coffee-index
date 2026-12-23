@@ -17,21 +17,25 @@ function googleMapsQuery(address: string, commune?: string) {
   return [street, hasPlace ? null : commune, "Chile"].filter(Boolean).join(", ")
 }
 
-/** With the name, Google opens the cafe's own page: reviews, photos, hours. */
-export function googleMapsUrl(name: string, address: string, commune?: string) {
+/** Directions to the cafe itself, starting wherever the visitor is. */
+export function googleMapsDirectionsUrl(
+  name: string,
+  address: string,
+  commune?: string
+) {
   const params = new URLSearchParams({
     api: "1",
-    query: `${name}, ${googleMapsQuery(address, commune)}`,
+    destination: `${name}, ${googleMapsQuery(address, commune)}`,
   })
   const placeId = getGooglePlaceId(name, address)
-  if (placeId) params.set("query_place_id", placeId)
-  return `https://www.google.com/maps/search/?${params}`
+  if (placeId) params.set("destination_place_id", placeId)
+  return `https://www.google.com/maps/dir/?${params}`
 }
 
 /**
  * The same frame Google Maps offers under "Share", which needs no API key or
  * billing. This short form isn't documented: if it ever stops working, the
- * "Abrir en Google Maps" links still do.
+ * "Cómo llegar" links still do.
  *
  * Without a place ID it searches the address alone: with the name, Google can
  * answer with several places or with another shop.
