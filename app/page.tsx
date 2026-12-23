@@ -4,6 +4,7 @@ import { unstable_cache as unstableCache } from "next/cache"
 
 import { CafeCatalog } from "@/components/cafe-catalog"
 import { canUserAddLocal } from "@/lib/auth/platform-admin"
+import { shuffleVerifiedFirst } from "@/lib/cafe-order"
 import { getPublishedCafes } from "@/lib/data/cafes"
 import { getViewerFavoriteCafeIds } from "@/lib/data/reviews"
 import { createCafeItemListStructuredData, siteConfig } from "@/lib/seo"
@@ -69,7 +70,7 @@ export default async function Page() {
         }}
       />
       <CafeCatalog
-        cafes={cafes}
+        cafes={shuffleVerifiedFirst(cafes)}
         canAddLocal={canAddLocal}
         favoriteCafeIds={favoriteCafeIds}
         isSignedIn={Boolean(userId)}
