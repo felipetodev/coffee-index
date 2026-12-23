@@ -5,12 +5,12 @@ import Link from "next/link"
 import { useRef, useState } from "react"
 import { BadgeCheckIcon, MapPinIcon } from "lucide-react"
 
-import { CafeCupArt } from "@/components/cafe-cup-art"
 import { FavoriteButton } from "@/components/favorite-button"
 import { isVerifiedCafe } from "@/lib/cafe-order"
 import { formatProximity } from "@/lib/distance"
 import type { CafeViewModel } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import noPhotoImage from "@/public/cafe-no-photo.webp"
 
 type CafeCardProps = {
   cafe: CafeViewModel
@@ -108,7 +108,25 @@ export function CafeCard({
             />
           </>
         ) : (
-          <CafeCupArt className="absolute inset-0" seed={cafe.slug} />
+          <>
+            <Image
+              alt=""
+              className="object-cover"
+              draggable={false}
+              fill
+              loading={index < 3 ? "eager" : "lazy"}
+              sizes="(min-width: 1280px) 400px, (min-width: 640px) 50vw, 100vw"
+              src={noPhotoImage}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/45 to-transparent"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-linear-to-t from-black/70 to-transparent"
+            />
+          </>
         )}
 
         <div
@@ -118,14 +136,7 @@ export function CafeCard({
               "group-focus-within/cafe-card:translate-y-0 group-hover/cafe-card:translate-y-0 [@media(hover:hover)]:translate-y-8"
           )}
         >
-          <h3
-            className={cn(
-              "font-medium tracking-tight text-balance",
-              hasPhotos
-                ? "text-2xl leading-tight"
-                : "text-3xl leading-[1.1] wrap-break-word"
-            )}
-          >
+          <h3 className="text-2xl leading-tight font-medium tracking-tight text-balance wrap-break-word">
             {cafe.name}
             {isVerifiedCafe(cafe) && (
               <BadgeCheckIcon
