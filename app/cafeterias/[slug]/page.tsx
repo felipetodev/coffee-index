@@ -27,7 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { getPublishedCafeBySlug, getPublishedCafes } from "@/lib/data/cafes"
 import { instagramUrl } from "@/lib/social-links"
-import { googleMapsUrl } from "@/lib/utils"
+import { googleMapsUrl } from "@/lib/google-maps"
 import { getActiveEventsForCafe } from "@/lib/data/events"
 import { getCafeInstagramPosts } from "@/lib/data/instagram"
 import { getViewerCafeState, getVisibleCafeReviews } from "@/lib/data/reviews"
@@ -419,6 +419,7 @@ export default async function CafePage({ params }: CafePageProps) {
                 <CafeMap
                   locations={cafe.locations}
                   className="mt-4 h-48"
+                  commune={cafe.commune}
                   name={cafe.name}
                 />
                 <div className="mt-3 flex flex-col gap-2">
@@ -429,7 +430,7 @@ export default async function CafePage({ params }: CafePageProps) {
                       nativeButton={false}
                       render={
                         <a
-                          href={googleMapsUrl(address)}
+                          href={googleMapsUrl(cafe.name, address, cafe.commune)}
                           target="_blank"
                           rel="noreferrer"
                         />
