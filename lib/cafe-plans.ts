@@ -113,7 +113,7 @@ export const cafePlans: CafePlan[] = [
     phrase: "conocer tostadores",
     icon: FlameIcon,
     color: "#3D3A56",
-    slugs: [],
+    slugs: ["tostaduria"],
     text: /roasters|tostaduria,|tostaduria y|tostando|para tostar|el tueste/,
   },
 ]

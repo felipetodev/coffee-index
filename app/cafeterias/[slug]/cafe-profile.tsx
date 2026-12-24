@@ -122,9 +122,11 @@ export function CafeProfile({
           </section>
 
           <section className="flex flex-col gap-6">
-            <ReactMarkdown containerClassName="flex flex-col gap-4 text-pretty wrap-break-word [&_p]:line-clamp-none [&_p]:text-xl [&_p]:leading-relaxed [&_p]:text-foreground">
-              {cafe.description}
-            </ReactMarkdown>
+            {cafe.description && (
+              <ReactMarkdown containerClassName="flex flex-col gap-4 text-pretty wrap-break-word [&_p]:line-clamp-none [&_p]:text-xl [&_p]:leading-relaxed [&_p]:text-foreground">
+                {cafe.description}
+              </ReactMarkdown>
+            )}
             {plans.length > 0 && (
               <ul
                 aria-label="Bueno para"

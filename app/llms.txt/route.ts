@@ -19,7 +19,7 @@ export async function GET() {
     "",
     ...cafes.map(
       (cafe) =>
-        `- ${cafe.name} (${cafe.commune}): ${cafeUrl(cafe)} — ${createMetaDescription(cafe.description, 120)}`
+        `- ${cafe.name} (${cafe.commune}): ${cafeUrl(cafe)}${cafe.description && ` — ${createMetaDescription(cafe.description, 120)}`}`
     ),
     "",
   ].join("\n")

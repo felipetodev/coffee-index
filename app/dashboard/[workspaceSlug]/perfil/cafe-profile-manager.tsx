@@ -16,7 +16,7 @@ import {
   toCafeViewModel,
   type CafeProfile,
 } from "@/app/dashboard/[workspaceSlug]/perfil/cafe-profile"
-import { PlanStrip } from "@/app/dashboard/[workspaceSlug]/perfil/profile-editors"
+import { PlanStrip } from "@/components/plan-strip"
 import { ProfileFieldEditor } from "@/app/dashboard/[workspaceSlug]/perfil/profile-field-editor"
 import {
   getProfileField,

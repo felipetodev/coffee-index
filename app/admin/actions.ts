@@ -14,6 +14,7 @@ import {
 } from "@/lib/data/duplicate-cafes"
 import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { eventMediaBucket } from "@/lib/data/events"
+import { getProfileEmail } from "@/lib/data/profiles"
 import { sendTransactionalEmail } from "@/lib/email"
 import { geocodeAddresses } from "@/lib/geocoding"
 import { slugify } from "@/lib/slug"
@@ -155,9 +156,13 @@ export async function approveSubmissionAction(formData: FormData) {
     revalidatePath(`/cafeterias/${publicSlug}`)
   }
 
-  if (payload.contactEmail) {
+  const email =
+    payload.contactEmail ??
+    (await getProfileEmail(submission.requester_clerk_user_id))
+
+  if (email) {
     await sendTransactionalEmail({
-      to: payload.contactEmail,
+      to: email,
       subject: "Tu local fue aprobado en The Coffee Index",
       html: `<p>${payload.name} ya fue aprobado. Creamos un workspace para que puedas administrarlo.</p>`,
     })
@@ -172,10 +177,24 @@ export async function rejectSubmissionAction(formData: FormData) {
   const submissionId = String(formData.get("submissionId") ?? "")
   const supabase = requireSupabaseAdmin()
 
-  await supabase
+  // Only while pending: once approved, its photo belongs to the cafe.
+  const { data: submission, error } = await supabase
     .from("cafe_submissions")
     .update({ status: "rejected", reviewed_at: new Date().toISOString() })
     .eq("id", submissionId)
+    .eq("status", "pending")
+    .select("payload")
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(`Failed to reject submission: ${error.message}`)
+  }
+
+  if (!submission) {
+    return
+  }
+
+  await removeSubmissionPhotos(submission.payload as CafeSubmissionPayload)
 
   await writeAuditLog(
     actorClerkUserId,
@@ -690,6 +709,24 @@ async function insertFeatures(cafeId: string, features: string[]) {
     await supabase
       .from("cafe_features")
       .upsert({ cafe_id: cafeId, feature_slug: slug })
+  }
+}
+
+async function removeSubmissionPhotos(payload: CafeSubmissionPayload) {
+  const paths = (payload.images ?? []).flatMap(({ src }) =>
+    src?.startsWith("submissions/") ? [src] : []
+  )
+
+  if (paths.length === 0) {
+    return
+  }
+
+  const { error } = await requireSupabaseAdmin()
+    .storage.from("cafe-media")
+    .remove(paths)
+
+  if (error) {
+    console.error("Failed to remove submission photos:", error.message)
   }
 }
 
