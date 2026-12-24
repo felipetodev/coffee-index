@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 
 import { WorkspaceEventsManager } from "@/app/dashboard/[workspaceSlug]/eventos/workspace-events-manager"
+import { getWorkspaceProfileData } from "@/app/dashboard/[workspaceSlug]/perfil/data"
 import { getWorkspaceCapabilities } from "@/lib/auth/workspace-policy"
 import { getWorkspaceEventsData } from "@/lib/data/events"
 
@@ -13,19 +14,24 @@ export default async function WorkspaceEventsPage({
   params: Promise<{ workspaceSlug: string }>
 }) {
   const { workspaceSlug } = await params
-  const data = await getWorkspaceEventsData(workspaceSlug)
+  const [data, profile, capabilities] = await Promise.all([
+    getWorkspaceEventsData(workspaceSlug),
+    getWorkspaceProfileData(workspaceSlug),
+    getWorkspaceCapabilities(workspaceSlug),
+  ])
 
   if (!data) {
     notFound()
   }
 
-  const capabilities = await getWorkspaceCapabilities(workspaceSlug)
-
   return (
     <WorkspaceEventsManager
-      canDeleteEvents={capabilities.canDeleteEvents}
-      canPublishEvents={capabilities.canApproveEvents}
+      addresses={profile?.cafe.addresses ?? []}
       cafeName={data.cafe.name}
+      canCreateEvents={capabilities.canCreateEvents}
+      canDeleteEvents={capabilities.canDeleteEvents}
+      canEditEvents={capabilities.canEditEvents}
+      canPublishEvents={capabilities.canApproveEvents}
       events={data.events}
       workspaceSlug={data.workspace.slug}
     />

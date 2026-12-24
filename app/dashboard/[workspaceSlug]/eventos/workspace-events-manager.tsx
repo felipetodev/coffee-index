@@ -1,400 +1,415 @@
 "use client"
 
-import { useActionState, useEffect, useState } from "react"
-import Image from "next/image"
 import Link from "next/link"
-import {
-  CalendarPlusIcon,
-  CheckCircle2Icon,
-  ExternalLinkIcon,
-  ImageIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { ArrowUpRightIcon, CalendarPlusIcon, Trash2Icon } from "lucide-react"
+import { useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import {
+  EditableRow,
+  RowIcon,
+  type EditableRowState,
+} from "@/app/dashboard/[workspaceSlug]/editable-row"
+import {
   approveWorkspaceEventAction,
-  createWorkspaceEventAction,
   deleteWorkspaceEventAction,
-  updateWorkspaceEventAction,
   type EventActionState,
 } from "@/app/dashboard/[workspaceSlug]/eventos/actions"
-import type { EventViewModel } from "@/lib/data/events"
 import {
-  PhotoUploadFields,
-  useSelectedUploadFiles,
-} from "@/components/photo-upload-fields"
-import { formatEventRange } from "@/components/event-card"
-import { Badge } from "@/components/ui/badge"
+  newEventDraft,
+  toEventDraft,
+  toPreviewEvent,
+  type DraftPhoto,
+  type EventDraft,
+} from "@/app/dashboard/[workspaceSlug]/eventos/event-draft"
+import { EventForm } from "@/app/dashboard/[workspaceSlug]/eventos/event-form"
+import { EventCard } from "@/components/event-card"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import type { EventStatus, EventViewModel } from "@/lib/data/events"
+import { formatEventHours, getEventDay } from "@/lib/event-time"
+import { cn } from "@/lib/utils"
 
-const initialState: EventActionState = {}
-const maxImages = 3
-const maxImageSizeBytes = 5 * 1024 * 1024
+type Permissions = {
+  canCreateEvents: boolean
+  canEditEvents: boolean
+  canPublishEvents: boolean
+  canDeleteEvents: boolean
+}
 
+const newRow = "nuevo"
+
+/** Same screen as "Mi cafetería": a list where each row opens to be edited. */
 export function WorkspaceEventsManager({
-  canDeleteEvents,
-  canPublishEvents,
-  cafeName,
-  workspaceSlug,
   events,
-}: {
-  canDeleteEvents: boolean
-  canPublishEvents: boolean
-  cafeName: string
-  workspaceSlug: string
+  cafeName,
+  addresses,
+  workspaceSlug,
+  ...permissions
+}: Permissions & {
   events: EventViewModel[]
+  cafeName: string
+  addresses: string[]
+  workspaceSlug: string
 }) {
-  const [state, action, isPending] = useActionState(
-    createWorkspaceEventAction,
-    initialState
-  )
-  const [selectedFiles, setSelectedFiles] = useSelectedUploadFiles()
-  const [tags, setTags] = useState("")
+  const { canCreateEvents, canPublishEvents } = permissions
+  const [openRows, setOpenRows] = useState<string[]>([])
+  // Closing a row keeps its draft; canceling or saving discards it.
+  const [drafts, setDrafts] = useState<Record<string, EventDraft>>({})
+  // Counts discarded drafts, to start over what each form keeps on its own.
+  const [discards, setDiscards] = useState<Record<string, number>>({})
+  const sections = groupEvents(events)
 
-  useToastFromState(state)
+  function getDraft(id: string) {
+    if (drafts[id]) return drafts[id]
+    const event = events.find((item) => item.id === id)
+    return event ? toEventDraft(event) : newEventDraft(addresses[0] ?? "")
+  }
+
+  function setOpen(id: string, isOpen: boolean) {
+    setOpenRows((current) => [
+      ...current.filter((row) => row !== id),
+      ...(isOpen ? [id] : []),
+    ])
+  }
+
+  function getRowProps(id: string) {
+    return {
+      draft: getDraft(id),
+      formKey: discards[id] ?? 0,
+      isOpen: openRows.includes(id),
+      onOpenChange: (isOpen: boolean) => setOpen(id, isOpen),
+      onDraftChange: (changes: Partial<EventDraft>) =>
+        setDrafts((current) => ({
+          ...current,
+          [id]: { ...(current[id] ?? getDraft(id)), ...changes },
+        })),
+      onPhotosChange: (update: (photos: DraftPhoto[]) => DraftPhoto[]) =>
+        setDrafts((current) => {
+          const draft = current[id] ?? getDraft(id)
+          return {
+            ...current,
+            [id]: { ...draft, photos: update(draft.photos) },
+          }
+        }),
+      onClose: () => {
+        for (const photo of drafts[id]?.photos ?? []) {
+          URL.revokeObjectURL(photo.url)
+        }
+        setDrafts((current) =>
+          Object.fromEntries(
+            Object.entries(current).filter(([key]) => key !== id)
+          )
+        )
+        setDiscards((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }))
+        setOpen(id, false)
+        document
+          .getElementById(rowElementId(id))
+          ?.querySelector("button")
+          ?.focus({ preventScroll: true })
+      },
+    }
+  }
+
+  const newRowProps = getRowProps(newRow)
+  // The row being edited, or else the next event visitors will see.
+  const previewed = events.find(
+    (event) =>
+      event.id ===
+      (openRows.at(-1) ??
+        sections.find((section) => section.id === "proximos")?.events[0].id)
+  )
 
   return (
-    <section className="grid gap-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-xl font-medium">Eventos</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Publica actividades, catas y encuentros de {cafeName}.
-          </p>
-        </div>
-        <Badge variant="secondary">{events.length} eventos</Badge>
-      </div>
-
-      <Card className="rounded-lg">
-        <CardHeader>
-          <CardTitle>Nuevo evento</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form action={action} className="grid gap-4">
-            <input name="workspaceSlug" type="hidden" value={workspaceSlug} />
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium">
-                Titulo
-                <Input name="title" placeholder="Caffe Party" required />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Hook opcional
-                <Input
-                  name="subtitle"
-                  placeholder="Una noche de espresso martinis"
-                />
-              </label>
-            </div>
-            <label className="grid gap-2 text-sm font-medium">
-              Descripcion
-              <textarea
-                className="min-h-32 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                name="description"
-                placeholder="Cuenta que incluye, horarios, cupos, precio, invitades y cualquier detalle importante."
-                required
-              />
-            </label>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium">
-                Inicio
-                <Input name="startsAt" required type="datetime-local" />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Termino
-                <Input name="endsAt" required type="datetime-local" />
-              </label>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium">
-                Ubicacion
-                <Input
-                  name="address"
-                  placeholder="Direccion o sala del evento"
-                  required
-                />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Link opcional
-                <Input
-                  name="externalUrl"
-                  placeholder="https://..."
-                  type="url"
-                />
-              </label>
-            </div>
-            <label className="grid gap-2 text-sm font-medium">
-              Tags
-              <Input
-                onChange={(event) => setTags(event.currentTarget.value)}
-                placeholder="cata, musica, brunch"
-                value={tags}
-              />
-            </label>
-            {tags
-              .split(",")
-              .map((tag) => tag.trim())
-              .filter(Boolean)
-              .map((tag) => (
-                <input key={tag} name="tags" type="hidden" value={tag} />
-              ))}
-            <PhotoUploadFields
-              helperText="Estas imagenes apareceran en el feed y detalle del evento."
-              label="Imagenes del evento"
-              maxFiles={maxImages}
-              maxFileSizeBytes={maxImageSizeBytes}
-              onFilesChange={setSelectedFiles}
-              placeholder="Poster, invitades, ambiente..."
-              selectedFiles={selectedFiles}
-            />
-            <Button className="w-fit" disabled={isPending} type="submit">
-              <CalendarPlusIcon data-icon="inline-start" />
-              {isPending ? "Publicando..." : "Publicar evento"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4">
-        {events.length === 0 ? (
-          <Card className="rounded-lg border-dashed">
-            <CardContent className="grid min-h-36 place-items-center gap-3 py-8 text-center">
-              <ImageIcon className="size-8 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Todavia no hay eventos.</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  El primer evento publicado aparecera en el feed.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          events.map((event) => (
-            <WorkspaceEventRow
-              canDeleteEvents={canDeleteEvents}
-              canPublishEvents={canPublishEvents}
-              event={event}
-              key={event.id}
-            />
-          ))
-        )}
-      </div>
-    </section>
-  )
-}
-
-function WorkspaceEventRow({
-  canDeleteEvents,
-  canPublishEvents,
-  event,
-}: {
-  canDeleteEvents: boolean
-  canPublishEvents: boolean
-  event: EventViewModel
-}) {
-  const [deleteState, deleteAction, isDeletePending] = useActionState(
-    deleteWorkspaceEventAction,
-    initialState
-  )
-  const [approveState, approveAction, isApprovePending] = useActionState(
-    approveWorkspaceEventAction,
-    initialState
-  )
-
-  useToastFromState(deleteState)
-  useToastFromState(approveState)
-
-  return (
-    <Card className="rounded-lg">
-      <CardContent className="grid gap-4 md:grid-cols-[8rem_1fr_auto] md:items-center">
-        <div className="relative aspect-4/3 overflow-hidden rounded-lg bg-muted">
-          {event.media[0] ? (
-            <Image
-              alt={event.media[0].alt}
-              className="h-full w-full object-cover"
-              fill
-              sizes="8rem"
-              src={event.media[0].url}
-            />
-          ) : (
-            <div className="grid h-full place-items-center">
-              <ImageIcon className="size-5 text-muted-foreground" />
-            </div>
-          )}
-        </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-2">
-            <Badge
-              variant={event.status === "published" ? "default" : "secondary"}
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+      <div className="grid min-w-0 grid-cols-1 gap-8">
+        {canCreateEvents && (
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <EditableRow
+              add="Una cata, un taller, música en vivo..."
+              canEdit
+              elementId={rowElementId(newRow)}
+              help={
+                canPublishEvents
+                  ? "Se publica en el feed y avisamos a quienes te tienen en favoritos."
+                  : "Un administrador del local lo revisa antes de que se publique."
+              }
+              isOpen={newRowProps.isOpen}
+              label="Nuevo evento"
+              leading={<RowIcon icon={CalendarPlusIcon} />}
+              onOpenChange={newRowProps.onOpenChange}
+              summary=""
             >
-              {event.status === "published" ? "Publicado" : event.status}
-            </Badge>
-            {event.isFinished ? (
-              <Badge variant="secondary">Finalizado</Badge>
-            ) : null}
+              <EventForm
+                addresses={addresses}
+                draft={newRowProps.draft}
+                isOpen={newRowProps.isOpen}
+                key={newRowProps.formKey}
+                onChange={newRowProps.onDraftChange}
+                onClose={newRowProps.onClose}
+                onPhotosChange={newRowProps.onPhotosChange}
+                submitLabel={
+                  canPublishEvents ? "Publicar evento" : "Enviar a revisión"
+                }
+                workspaceSlug={workspaceSlug}
+              />
+            </EditableRow>
           </div>
-          <h3 className="mt-2 truncate font-medium">{event.title}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {formatEventRange(event.startsAt, event.endsAt)}
+        )}
+
+        {events.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            Aún no tienes eventos. Los que publiques aparecen aquí para
+            cambiarlos cuando quieras.
           </p>
+        )}
+
+        {sections.map((section) => (
+          <section className="grid grid-cols-1 gap-2" key={section.id}>
+            <h2 className="text-sm font-medium text-muted-foreground">
+              {section.title}
+            </h2>
+            <div className="divide-y overflow-hidden rounded-xl border bg-card">
+              {section.events.map((event) => (
+                <EventRow
+                  addresses={addresses}
+                  event={event}
+                  key={event.id}
+                  workspaceSlug={workspaceSlug}
+                  {...permissions}
+                  {...getRowProps(event.id)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <aside className="grid gap-3 max-lg:max-w-sm lg:sticky lg:top-6">
+        <h2 className="text-sm font-medium text-muted-foreground">
+          Así se ve en el feed
+        </h2>
+        <div inert>
+          <EventCard
+            event={toPreviewEvent(
+              getDraft(previewed?.id ?? newRow),
+              cafeName,
+              previewed
+            )}
+          />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            nativeButton={false}
-            render={<Link href={`/eventos/${event.slug}`} />}
-            size="sm"
-            variant="outline"
-          >
-            Ver
-            <ExternalLinkIcon data-icon="inline-end" />
-          </Button>
-          {canPublishEvents && event.status === "pending_review" ? (
-            <form action={approveAction}>
-              <input name="eventId" type="hidden" value={event.id} />
-              <Button
-                disabled={isApprovePending}
-                size="sm"
-                type="submit"
-                variant="default"
-              >
-                <CheckCircle2Icon data-icon="inline-start" />
-                {isApprovePending ? "Publicando..." : "Aprobar"}
-              </Button>
-            </form>
-          ) : null}
-          {canDeleteEvents ? (
-            <form action={deleteAction}>
-              <input name="eventId" type="hidden" value={event.id} />
-              <Button
-                disabled={isDeletePending}
-                size="sm"
-                type="submit"
-                variant="destructive"
-              >
-                <Trash2Icon data-icon="inline-start" />
-                Eliminar
-              </Button>
-            </form>
-          ) : null}
-        </div>
-        <details className="md:col-span-3">
-          <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
-            Editar datos
-          </summary>
-          <EditEventForm event={event} />
-        </details>
-      </CardContent>
-    </Card>
+      </aside>
+    </div>
   )
 }
 
-function EditEventForm({ event }: { event: EventViewModel }) {
-  const [state, action, isPending] = useActionState(
-    updateWorkspaceEventAction,
-    initialState
-  )
-  const [tags, setTags] = useState(event.tags.join(", "))
+const statusLabels: Partial<Record<EventStatus, string>> = {
+  draft: "Borrador",
+  rejected: "Rechazado",
+  cancelled: "Cancelado",
+}
 
-  useToastFromState(state)
+function EventRow({
+  event,
+  draft,
+  formKey,
+  addresses,
+  workspaceSlug,
+  canEditEvents,
+  canPublishEvents,
+  canDeleteEvents,
+  isOpen,
+  onOpenChange,
+  onDraftChange,
+  onPhotosChange,
+  onClose,
+}: Permissions &
+  EditableRowState & {
+    event: EventViewModel
+    draft: EventDraft
+    formKey: number
+    addresses: string[]
+    workspaceSlug: string
+    onDraftChange: (changes: Partial<EventDraft>) => void
+    onPhotosChange: (update: (photos: DraftPhoto[]) => DraftPhoto[]) => void
+    onClose: () => void
+  }) {
+  const [isPending, startTransition] = useTransition()
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const { day, month } = getEventDay(event.startsAt)
+
+  function run(
+    action: (
+      previousState: EventActionState,
+      formData: FormData
+    ) => Promise<EventActionState>
+  ) {
+    startTransition(async () => {
+      const formData = new FormData()
+      formData.set("eventId", event.id)
+      const result: EventActionState = await action({}, formData).catch(() => ({
+        error: "No pudimos hacer el cambio. Inténtalo de nuevo.",
+      }))
+      if (result.error) toast.error(result.error)
+      if (result.success) toast.success(result.success)
+    })
+  }
 
   return (
-    <form
-      action={action}
-      className="mt-4 grid gap-4 rounded-lg border bg-muted/20 p-3"
-    >
-      <input name="eventId" type="hidden" value={event.id} />
-      <input name="workspaceSlug" type="hidden" value={event.workspaceSlug} />
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium">
-          Titulo
-          <Input defaultValue={event.title} name="title" required />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Hook opcional
-          <Input defaultValue={event.subtitle ?? ""} name="subtitle" />
-        </label>
-      </div>
-      <label className="grid gap-2 text-sm font-medium">
-        Descripcion
-        <textarea
-          className="min-h-24 rounded-lg border border-input bg-background px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          defaultValue={event.description}
-          name="description"
-          required
+    <>
+      <EditableRow
+        canEdit={canEditEvents}
+        elementId={rowElementId(event.id)}
+        footer={
+          event.status === "pending_review" && (
+            <div className="px-4 pb-4 text-sm text-muted-foreground sm:pl-19">
+              {canPublishEvents ? (
+                <Button
+                  className="h-9 px-3.5"
+                  disabled={isPending}
+                  onClick={() => run(approveWorkspaceEventAction)}
+                >
+                  Aprobar y publicar
+                </Button>
+              ) : (
+                "Falta que un administrador del local lo apruebe."
+              )}
+            </div>
+          )
+        }
+        isOpen={isOpen}
+        label={event.title}
+        leading={
+          <span
+            className={cn(
+              "flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-muted leading-none tabular-nums",
+              event.isFinished && "text-muted-foreground"
+            )}
+          >
+            <span className="text-lg font-medium">{day}</span>
+            <span className="mt-0.5 text-xs">{month}</span>
+          </span>
+        }
+        onOpenChange={onOpenChange}
+        panelClassName="sm:pl-19"
+        summary={[
+          statusLabels[event.status],
+          formatEventHours(event.startsAt, event.endsAt),
+          event.address,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      >
+        <EventForm
+          actions={
+            <>
+              {event.status === "published" && (
+                <Button
+                  className="h-9"
+                  nativeButton={false}
+                  render={<Link href={`/eventos/${event.slug}`} />}
+                  variant="ghost"
+                >
+                  Ver evento
+                  <ArrowUpRightIcon data-icon="inline-end" />
+                </Button>
+              )}
+              {canDeleteEvents && (
+                <Button
+                  aria-label={`Eliminar ${event.title}`}
+                  className="size-9"
+                  disabled={isPending}
+                  onClick={() => setIsConfirmingDelete(true)}
+                  size="icon"
+                  title="Eliminar"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Trash2Icon />
+                </Button>
+              )}
+            </>
+          }
+          addresses={addresses}
+          draft={draft}
+          event={event}
+          isOpen={isOpen}
+          key={formKey}
+          onChange={onDraftChange}
+          onClose={onClose}
+          onPhotosChange={onPhotosChange}
+          submitLabel="Guardar"
+          workspaceSlug={workspaceSlug}
         />
-      </label>
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium">
-          Inicio
-          <Input
-            defaultValue={toDateTimeLocal(event.startsAt)}
-            name="startsAt"
-            required
-            type="datetime-local"
-          />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Termino
-          <Input
-            defaultValue={toDateTimeLocal(event.endsAt)}
-            name="endsAt"
-            required
-            type="datetime-local"
-          />
-        </label>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium">
-          Ubicacion
-          <Input defaultValue={event.address} name="address" required />
-        </label>
-        <label className="grid gap-2 text-sm font-medium">
-          Link opcional
-          <Input
-            defaultValue={event.externalUrl ?? ""}
-            name="externalUrl"
-            type="url"
-          />
-        </label>
-      </div>
-      <label className="grid gap-2 text-sm font-medium">
-        Tags
-        <Input
-          onChange={(item) => setTags(item.currentTarget.value)}
-          value={tags}
-        />
-      </label>
-      {tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-        .map((tag) => (
-          <input key={tag} name="tags" type="hidden" value={tag} />
-        ))}
-      <Button className="w-fit" disabled={isPending} size="sm" type="submit">
-        {isPending ? "Guardando..." : "Guardar cambios"}
-      </Button>
-    </form>
+      </EditableRow>
+
+      <Dialog onOpenChange={setIsConfirmingDelete} open={isConfirmingDelete}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>¿Eliminar “{event.title}”?</DialogTitle>
+            <DialogDescription>
+              Se borra con sus fotos y comentarios, y no se puede recuperar.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button className="h-9" variant="outline" />}>
+              Cancelar
+            </DialogClose>
+            <Button
+              className="h-9"
+              onClick={() => {
+                setIsConfirmingDelete(false)
+                run(deleteWorkspaceEventAction)
+              }}
+              variant="destructive"
+            >
+              Eliminar evento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
-function useToastFromState(state: EventActionState) {
-  useEffect(() => {
-    if (state.error) {
-      toast.error(state.error)
-    }
-
-    if (state.success) {
-      toast.success(state.success)
-    }
-  }, [state.error, state.success])
+function rowElementId(id: string) {
+  return `evento-${id}`
 }
 
-function toDateTimeLocal(value: string) {
-  const date = new Date(value)
-  const offsetMs = date.getTimezoneOffset() * 60 * 1000
+/** Arrives with the latest first; upcoming ones read better the other way. */
+function groupEvents(events: EventViewModel[]) {
+  const isPublished = (event: EventViewModel) => event.status === "published"
 
-  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16)
+  return [
+    {
+      id: "pendientes",
+      title: "Por aprobar",
+      events: events.filter((event) => event.status === "pending_review"),
+    },
+    {
+      id: "proximos",
+      title: "Próximos",
+      events: events
+        .filter((event) => isPublished(event) && !event.isFinished)
+        .reverse(),
+    },
+    {
+      id: "ocultos",
+      title: "No publicados",
+      events: events.filter((event) => event.status in statusLabels),
+    },
+    {
+      id: "anteriores",
+      title: "Anteriores",
+      events: events.filter((event) => isPublished(event) && event.isFinished),
+    },
+  ].filter((section) => section.events.length > 0)
 }

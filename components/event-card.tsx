@@ -17,12 +17,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { formatEventRange } from "@/lib/event-time"
+import { cn } from "@/lib/utils"
 
 export function EventCard({ event }: { event: EventViewModel }) {
   const image = event.media[0]
 
   return (
-    <Card className="rounded-lg pt-0">
+    <Card className={cn("rounded-lg", image && "pt-0")}>
       {image ? (
         <div className="relative aspect-video overflow-hidden bg-muted">
           <Image
@@ -64,7 +66,9 @@ export function EventCard({ event }: { event: EventViewModel }) {
         <div className="grid gap-2 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
             <CalendarClockIcon className="size-4" />
-            {formatEventRange(event.startsAt, event.endsAt)}
+            {event.startsAt
+              ? formatEventRange(event.startsAt, event.endsAt)
+              : "Fecha por elegir"}
           </span>
           <span className="flex items-center gap-2">
             <MapPinIcon className="size-4" />
@@ -102,29 +106,4 @@ export function EventCard({ event }: { event: EventViewModel }) {
       </CardFooter>
     </Card>
   )
-}
-
-export function formatEventRange(startsAt: string, endsAt: string) {
-  const starts = new Date(startsAt)
-  const ends = new Date(endsAt)
-  const sameDay = starts.toDateString() === ends.toDateString()
-  const date = new Intl.DateTimeFormat("es-CL", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(starts)
-  const time = new Intl.DateTimeFormat("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-
-  if (sameDay) {
-    return `${date}, ${time.format(starts)} - ${time.format(ends)}`
-  }
-
-  return `${date} - ${new Intl.DateTimeFormat("es-CL", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(ends)}`
 }

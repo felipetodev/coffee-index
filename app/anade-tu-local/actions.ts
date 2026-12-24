@@ -1,14 +1,23 @@
 "use server"
 
+import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
-import { redirect } from "next/navigation"
 import { z } from "zod"
 
-import { requireCurrentUserId } from "@/lib/auth/platform-admin"
+import {
+  maxPhotoSizeBytes,
+  photoTypes,
+} from "@/app/dashboard/[workspaceSlug]/fotos/photo-rules"
+import {
+  canUserAddLocal,
+  getCurrentClerkUserId,
+  syncCurrentUserProfile,
+} from "@/lib/auth/platform-admin"
 import {
   assertNoCafeDuplicate,
   checkCafeDuplicateByInstagram,
 } from "@/lib/data/duplicate-cafes"
+import { getProfileEmail } from "@/lib/data/profiles"
 import { sendTransactionalEmail } from "@/lib/email"
 import { slugify } from "@/lib/slug"
 import {
@@ -19,130 +28,151 @@ import { formatSupabaseSetupError } from "@/lib/supabase/errors"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 import type { CafeSubmissionPayload } from "@/lib/types"
 
-export type SubmitCafeActionState = {
-  error?: string
-}
+const mediaBucket = "cafe-media"
 
 const submissionSchema = z.object({
-  name: z.string().trim().min(2),
-  commune: z.string().trim().min(2),
-  addresses: z.string().trim().min(5),
-  description: z.string().trim().min(2).max(10000),
-  hours: z.string().trim().min(2),
-  contactEmail: z.union([z.email(), z.literal("")]).optional(),
-  contactPhone: z.string().trim().optional(),
-  website: z.union([z.url(), z.literal("")]).optional(),
-  instagram: z.string().trim().min(2),
-  tiktok: z.string().trim().optional(),
-  x: z.string().trim().optional(),
-  otherSocial: z.string().trim().optional(),
-  features: z.string().trim().optional(),
-  tags: z.string().trim().optional(),
+  name: z.string().trim().min(2).max(80),
+  instagram: z
+    .string()
+    .transform(normalizeSocialHandle)
+    .pipe(z.string().regex(/^[\w.]{2,30}$/)),
+  addresses: z
+    .array(z.string().trim().max(200))
+    .max(20)
+    .transform((addresses) => addresses.filter(Boolean))
+    .refine((addresses) => addresses.some((address) => address.length >= 5)),
+  commune: z.string().trim().min(2).max(80),
+  hours: z.string().trim().max(1000),
+  features: z.array(z.string().trim().min(1).max(80)).max(40),
+  description: z.string().trim().max(10000),
 })
 
 const duplicateCafeMessage =
   "Ya existe un local o una solicitud activa con ese Instagram."
 
 export async function submitCafeAction(
-  _previousState: SubmitCafeActionState,
   formData: FormData
-): Promise<SubmitCafeActionState> {
-  const requesterClerkUserId = await requireCurrentUserId()
+): Promise<{ error?: string }> {
+  const requesterClerkUserId = await getCurrentClerkUserId()
+
+  if (!requesterClerkUserId) {
+    return { error: "Entra a tu cuenta para enviar tu café." }
+  }
+
+  if (!(await canUserAddLocal(requesterClerkUserId))) {
+    return { error: "Tu cuenta ya administra un café." }
+  }
+
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
     return { error: "Supabase admin no está configurado." }
   }
 
-  const parsedResult = submissionSchema.safeParse({
-    name: formData.get("name"),
-    commune: formData.get("commune"),
-    addresses: formData.get("addresses"),
-    description: formData.get("description"),
-    hours: formData.get("hours"),
-    contactEmail: formData.get("contactEmail"),
-    contactPhone: formData.get("contactPhone"),
-    website: formData.get("website"),
-    instagram: formData.get("instagram"),
-    tiktok: formData.get("tiktok"),
-    x: formData.get("x"),
-    otherSocial: formData.get("otherSocial"),
-    features: formData.get("features"),
-    tags: formData.get("tags"),
-  })
+  await syncCurrentUserProfile(requesterClerkUserId)
 
-  if (!parsedResult.success) {
-    return { error: "Revisa los campos requeridos antes de enviar el local." }
+  const parsed = submissionSchema.safeParse(
+    parseJson(String(formData.get("cafe") ?? ""))
+  )
+  const photo = formData.get("photo")
+
+  if (!parsed.success) {
+    return { error: "Revisa el nombre, la dirección y el Instagram." }
   }
 
-  const parsed = parsedResult.data
-  const payload: CafeSubmissionPayload = {
-    name: parsed.name,
-    commune: parsed.commune,
-    addresses: splitLines(parsed.addresses),
-    description: parsed.description,
-    hours: parsed.hours,
-    contactEmail: emptyToUndefined(parsed.contactEmail),
-    contactPhone: emptyToUndefined(parsed.contactPhone),
-    website: emptyToUndefined(parsed.website),
-    instagram: normalizeInstagramInput(parsed.instagram),
-    tiktok: emptyToUndefined(parsed.tiktok),
-    x: emptyToUndefined(parsed.x),
-    otherSocial: emptyToUndefined(parsed.otherSocial),
-    features: splitCommaList(parsed.features),
-    tags: splitCommaList(parsed.tags),
+  if (photo !== null && !isValidPhoto(photo)) {
+    return { error: "La foto tiene que ser JPG, PNG o WebP de hasta 5 MB." }
   }
-  const submissionSlug = slugify(payload.name)
-  const instagramHandle = normalizeSocialHandle(payload.instagram)
+
+  const { name, instagram, hours, ...cafe } = parsed.data
 
   try {
-    assertNoCafeDuplicate(
-      await checkCafeDuplicateByInstagram(payload.instagram)
-    )
+    assertNoCafeDuplicate(await checkCafeDuplicateByInstagram(instagram))
   } catch {
     return { error: duplicateCafeMessage }
   }
 
+  let photoPath: string | null = null
+
+  if (photo !== null) {
+    photoPath = `submissions/${randomUUID()}.${photo.type.split("/")[1]}`
+    const { error } = await supabase.storage
+      .from(mediaBucket)
+      .upload(photoPath, Buffer.from(await photo.arrayBuffer()), {
+        contentType: photo.type,
+      })
+
+    if (error) {
+      console.error("[submitCafeAction] photo upload failed", error)
+      return { error: "No pudimos subir la foto. Inténtalo de nuevo." }
+    }
+  }
+
+  const payload: CafeSubmissionPayload = {
+    ...cafe,
+    name,
+    instagram: normalizeInstagramInput(instagram),
+    hours: hours || undefined,
+    tags: [],
+    images: photoPath ? [{ label: `Foto de ${name}`, src: photoPath }] : [],
+  }
+
   const { error } = await supabase.from("cafe_submissions").insert({
     requester_clerk_user_id: requesterClerkUserId,
-    submission_slug: submissionSlug,
-    instagram_handle: instagramHandle,
+    submission_slug: slugify(name),
+    instagram_handle: instagram,
     status: "pending",
     payload,
   })
 
   if (error) {
+    if (photoPath) {
+      await supabase.storage.from(mediaBucket).remove([photoPath])
+    }
+
     return { error: formatSupabaseSetupError(error) }
   }
 
-  if (payload.contactEmail) {
-    await sendTransactionalEmail({
-      to: payload.contactEmail,
-      subject: "Recibimos tu local en The Coffee Index",
-      html: `<p>Hola, recibimos la información de ${payload.name}. Revisaremos el local y te avisaremos cuando sea aprobado.</p>`,
-    })
+  try {
+    const email = await getProfileEmail(requesterClerkUserId)
+
+    if (email) {
+      await sendTransactionalEmail({
+        to: email,
+        subject: "Recibimos tu local en The Coffee Index",
+        html: `<p>Hola, recibimos la información de ${escapeHtml(name)}. Revisaremos el local y te avisaremos cuando sea aprobado.</p>`,
+      })
+    }
+  } catch (emailError) {
+    // It's already saved: sending it again would only find a duplicate.
+    console.error("[submitCafeAction] email failed", emailError)
   }
 
   revalidatePath("/admin/submissions")
-  redirect("/anade-tu-local?submitted=1")
+
+  return {}
 }
 
-function splitLines(value: string) {
+function parseJson(value: string): unknown {
+  try {
+    return JSON.parse(value)
+  } catch {
+    return null
+  }
+}
+
+function isValidPhoto(value: FormDataEntryValue): value is File {
+  return (
+    value instanceof File &&
+    photoTypes.includes(value.type) &&
+    value.size > 0 &&
+    value.size <= maxPhotoSizeBytes
+  )
+}
+
+function escapeHtml(value: string) {
   return value
-    .split("\n")
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
-function splitCommaList(value?: string) {
-  return (value ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
-function emptyToUndefined(value?: string) {
-  const trimmedValue = value?.trim()
-
-  return trimmedValue ? trimmedValue : undefined
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
 }

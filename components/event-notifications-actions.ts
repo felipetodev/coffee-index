@@ -2,12 +2,26 @@
 
 import { auth, clerkClient } from "@clerk/nextjs/server"
 
-import { requireCurrentUserId } from "@/lib/auth/platform-admin"
+import {
+  getCurrentClerkUserId,
+  requireCurrentUserId,
+  syncCurrentUserProfile,
+} from "@/lib/auth/platform-admin"
 import { getActiveEventNotifications } from "@/lib/data/events"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
 
+/**
+ * Null when the server sees no session: the browser can still think it's
+ * signed in while the session expires or is being renewed.
+ */
 export async function getEventNotificationsAction() {
-  const userId = await requireCurrentUserId()
+  const userId = await getCurrentClerkUserId()
+
+  if (!userId) {
+    return null
+  }
+
+  await syncCurrentUserProfile(userId)
 
   return getActiveEventNotifications(userId)
 }

@@ -13,8 +13,11 @@ export type WorkspaceTeamData = {
     name: string
   }
   canManageTeam: boolean
-  members: WorkspaceTeamMember[]
-  invitations: WorkspaceTeamInvitation[]
+  /** Null when Clerk can't give us the organization's people. */
+  team: {
+    members: WorkspaceTeamMember[]
+    invitations: WorkspaceTeamInvitation[]
+  } | null
 }
 
 export type WorkspaceTeamMember = {
@@ -64,18 +67,6 @@ export async function getWorkspaceTeamData(
 
   const workspace = data as WorkspaceRow & { clerk_org_id: string }
   const capabilities = await getWorkspaceCapabilities(workspace.slug)
-  const clerk = await clerkClient()
-  const [{ data: memberships }, { data: invitations }] = await Promise.all([
-    clerk.organizations.getOrganizationMembershipList({
-      organizationId: workspace.clerk_org_id,
-      limit: 100,
-    }),
-    clerk.organizations.getOrganizationInvitationList({
-      organizationId: workspace.clerk_org_id,
-      status: ["pending"],
-      limit: 100,
-    }),
-  ])
 
   return {
     workspace: {
@@ -85,6 +76,36 @@ export async function getWorkspaceTeamData(
       name: workspace.name,
     },
     canManageTeam: capabilities.canManageTeam,
+    team: await getTeam(workspace.clerk_org_id),
+  }
+}
+
+async function getTeam(
+  organizationId: string
+): Promise<WorkspaceTeamData["team"]> {
+  const clerk = await clerkClient()
+  const people = await Promise.all([
+    clerk.organizations.getOrganizationMembershipList({
+      organizationId,
+      limit: 100,
+    }),
+    clerk.organizations.getOrganizationInvitationList({
+      organizationId,
+      status: ["pending"],
+      limit: 100,
+    }),
+  ]).catch((error: unknown) => {
+    console.error("[equipo] Clerk failed", { organizationId, error })
+    return null
+  })
+
+  if (!people) {
+    return null
+  }
+
+  const [{ data: memberships }, { data: invitations }] = people
+
+  return {
     members: memberships.flatMap((membership) => {
       const publicUserData = membership.publicUserData
 

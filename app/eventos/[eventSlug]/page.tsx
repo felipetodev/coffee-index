@@ -12,7 +12,6 @@ import {
 import { EventComments } from "@/app/eventos/[eventSlug]/event-comments"
 import { EventImageCarousel } from "@/app/eventos/[eventSlug]/event-image-carousel"
 import { CafeMap } from "@/components/cafe-map"
-import { formatEventRange } from "@/components/event-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,6 +21,7 @@ import {
   viewerCanManageEvent,
   viewerCanReplyAsWorkspace,
 } from "@/lib/data/events"
+import { formatEventRange } from "@/lib/event-time"
 import { siteConfig } from "@/lib/seo"
 
 type EventPageProps = {
@@ -153,13 +153,7 @@ export default async function EventPage({ params }: EventPageProps) {
               <div className="rounded-lg border bg-muted/30 p-4">
                 <p className="text-sm font-medium">Ubicación</p>
                 <CafeMap
-                  locations={[
-                    {
-                      address: event.address,
-                      lat: event.lat,
-                      lng: event.lng,
-                    },
-                  ]}
+                  address={event.address}
                   className="mt-4 h-48"
                   name={event.title}
                 />

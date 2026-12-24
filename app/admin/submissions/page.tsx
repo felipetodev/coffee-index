@@ -5,11 +5,13 @@ import {
 } from "@/app/admin/actions"
 import { SubmissionActions } from "@/app/admin/submissions/submission-actions"
 import { ExternalLinkIcon } from "lucide-react"
+import Image from "next/image"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getAdminSubmissions } from "@/lib/data/admin"
+import type { CafeSubmissionViewModel } from "@/lib/types"
 
 export default async function AdminSubmissionsPage() {
   const submissions = await getAdminSubmissions()
@@ -44,15 +46,43 @@ export default async function AdminSubmissionsPage() {
               </Badge>
             </CardHeader>
             <CardContent className="grid gap-4">
-              <p className="text-sm leading-6 text-muted-foreground">
-                {submission.payload.description}
-              </p>
+              {submissionPhotoUrls(submission).map((src) => (
+                <Image
+                  alt={`Foto de ${submission.payload.name}`}
+                  className="h-48 w-full rounded-lg object-cover sm:w-72"
+                  height={384}
+                  key={src}
+                  src={src}
+                  width={576}
+                />
+              ))}
+              {submission.payload.description && (
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {submission.payload.description}
+                </p>
+              )}
               <div className="text-sm">
                 <p className="font-medium">Direcciones</p>
                 <p className="mt-1 text-muted-foreground">
                   {submission.payload.addresses.join(" · ")}
                 </p>
               </div>
+              {submission.payload.hours && (
+                <div className="text-sm">
+                  <p className="font-medium">Horario</p>
+                  <p className="mt-1 whitespace-pre-line text-muted-foreground">
+                    {submission.payload.hours}
+                  </p>
+                </div>
+              )}
+              {submission.payload.features.length > 0 && (
+                <div className="text-sm">
+                  <p className="font-medium">Qué tiene</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {submission.payload.features.join(", ")}
+                  </p>
+                </div>
+              )}
               <div className="text-sm">
                 <p className="font-medium">Instagram</p>
                 <Button
@@ -105,6 +135,21 @@ export default async function AdminSubmissionsPage() {
         )}
       </div>
     </section>
+  )
+}
+
+/** A rejected submission has its photo erased. */
+function submissionPhotoUrls({ status, payload }: CafeSubmissionViewModel) {
+  if (status === "rejected") {
+    return []
+  }
+
+  return (payload.images ?? []).flatMap(({ src }) =>
+    src?.startsWith("submissions/")
+      ? [
+          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/cafe-media/${src}`,
+        ]
+      : []
   )
 }
 

@@ -4,6 +4,10 @@ import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
+import {
+  maxPhotosPerWorkspace,
+  maxPhotoSizeBytes,
+} from "@/app/dashboard/[workspaceSlug]/fotos/photo-rules"
 import { requireCurrentUserId } from "@/lib/auth/platform-admin"
 import {
   hasWorkspacePermission,
@@ -14,6 +18,7 @@ import {
 } from "@/lib/auth/workspace-policy"
 import { evaluateCafeAchievements } from "@/lib/data/achievements"
 import { eventMediaBucket } from "@/lib/data/events"
+import { fromEventLocal } from "@/lib/event-time"
 import { geocodeAddress } from "@/lib/geocoding"
 import { slugify } from "@/lib/slug"
 import { createSupabaseAdminClient } from "@/lib/supabase/server"
@@ -21,12 +26,12 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server"
 export type EventActionState = {
   error?: string
   success?: string
+  /** The event just created, to upload its photos. */
+  eventId?: string
 }
 
 type WorkspaceEventContext = WorkspaceAccessContext & { canPublish: boolean }
 
-const maxEventImages = 3
-const maxImageSizeBytes = 5 * 1024 * 1024
 const allowedImageTypes = new Map([
   ["image/jpeg", "jpg"],
   ["image/png", "png"],
@@ -48,8 +53,6 @@ export async function createWorkspaceEventAction(
   _previousState: EventActionState,
   formData: FormData
 ): Promise<EventActionState> {
-  const uploadedPaths: string[] = []
-
   try {
     const parsed = eventSchema.safeParse({
       workspaceSlug: formData.get("workspaceSlug"),
@@ -67,34 +70,20 @@ export async function createWorkspaceEventAction(
     }
 
     const values = parsed.data
-    const startsAt = new Date(values.startsAt)
-    const endsAt = new Date(values.endsAt)
+    const startsAt = fromEventLocal(values.startsAt)
+    const endsAt = fromEventLocal(values.endsAt)
 
-    if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
-      return { error: "Usa fechas validas para el evento." }
+    if (!startsAt || !endsAt) {
+      return { error: "Usa fechas válidas para el evento." }
     }
 
     if (endsAt.getTime() <= startsAt.getTime()) {
-      return { error: "La fecha de termino debe ser posterior al inicio." }
+      return { error: "La fecha de término debe ser posterior al inicio." }
     }
 
     const context = await requireWorkspaceEventCreator(values.workspaceSlug)
     const supabase = requireSupabaseAdmin()
-    const files = formData
-      .getAll("photos")
-      .filter((value): value is File => value instanceof File && value.size > 0)
-    const altTexts = formData
-      .getAll("altTexts")
-      .map((value) => (typeof value === "string" ? value.trim() : ""))
     const tags = uniqueList(formData.getAll("tags"))
-
-    if (files.length > maxEventImages) {
-      return { error: "Cada evento puede tener un maximo de 3 imagenes." }
-    }
-
-    for (const file of files) {
-      validateImageFile(file)
-    }
 
     const eventId = randomUUID()
     const slug = await uniqueEventSlug(values.title, eventId)
@@ -125,32 +114,6 @@ export async function createWorkspaceEventAction(
     }
 
     try {
-      if (files.length > 0) {
-        const mediaRows = await Promise.all(
-          files.map(async (file, index) => {
-            const storagePath = await uploadEventImage({
-              workspaceSlug: context.workspaceSlug,
-              eventSlug: slug,
-              file,
-            })
-            uploadedPaths.push(storagePath)
-
-            return {
-              event_id: eventId,
-              storage_bucket: eventMediaBucket,
-              storage_path: storagePath,
-              alt: altTexts[index] || values.title,
-              sort_order: index,
-            }
-          })
-        )
-        const { error } = await supabase.from("event_media").insert(mediaRows)
-
-        if (error) {
-          throw new Error(error.message)
-        }
-      }
-
       await replaceEventTags(eventId, tags)
 
       if (status === "published") {
@@ -163,17 +126,17 @@ export async function createWorkspaceEventAction(
       }
     } catch (error) {
       await supabase.from("events").delete().eq("id", eventId)
-      await removeEventImages(uploadedPaths)
       throw error
     }
 
     revalidateEventPaths(context, slug)
 
     return {
+      eventId,
       success:
         status === "published"
           ? "Evento publicado."
-          : "Evento enviado a revision.",
+          : "Evento enviado a revisión.",
     }
   } catch (error) {
     return { error: readableError(error) }
@@ -202,15 +165,15 @@ export async function updateWorkspaceEventAction(
     }
 
     const values = parsed.data
-    const startsAt = new Date(values.startsAt)
-    const endsAt = new Date(values.endsAt)
+    const startsAt = fromEventLocal(values.startsAt)
+    const endsAt = fromEventLocal(values.endsAt)
 
-    if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
-      return { error: "Usa fechas validas para el evento." }
+    if (!startsAt || !endsAt) {
+      return { error: "Usa fechas válidas para el evento." }
     }
 
     if (endsAt.getTime() <= startsAt.getTime()) {
-      return { error: "La fecha de termino debe ser posterior al inicio." }
+      return { error: "La fecha de término debe ser posterior al inicio." }
     }
 
     const context = await requireEventEditorByEventId(eventId)
@@ -340,6 +303,185 @@ export async function approveWorkspaceEventAction(
     return { success: "Evento publicado." }
   } catch (error) {
     return { error: readableError(error) }
+  }
+}
+
+export async function uploadEventPhotoAction(
+  formData: FormData
+): Promise<EventActionState> {
+  try {
+    const eventId = requireFormValue(formData, "eventId")
+    const file = requireImageFile(formData)
+    const context = await requireEventEditorByEventId(eventId)
+    const supabase = requireSupabaseAdmin()
+    const { data: event, error: eventError } = await supabase
+      .from("events")
+      .select("slug, title, event_media(sort_order)")
+      .eq("id", eventId)
+      .maybeSingle()
+
+    if (eventError || !event) {
+      throw new Error("Evento no encontrado.")
+    }
+
+    // The table allows positions 0 to 2, each one only once per event.
+    const taken = event.event_media.map((photo) => photo.sort_order)
+    const position = Math.max(-1, ...taken) + 1
+    const sortOrder =
+      position < maxPhotosPerWorkspace
+        ? position
+        : [...Array(maxPhotosPerWorkspace).keys()].find(
+            (slot) => !taken.includes(slot)
+          )
+
+    if (sortOrder === undefined) {
+      return { error: "Cada evento puede tener un máximo de 3 fotos." }
+    }
+
+    const storagePath = await uploadEventImage({
+      workspaceSlug: context.workspaceSlug,
+      eventSlug: event.slug,
+      file,
+    })
+    const { error } = await supabase.from("event_media").insert({
+      event_id: eventId,
+      storage_bucket: eventMediaBucket,
+      storage_path: storagePath,
+      alt: String(formData.get("alt") ?? "").trim() || event.title,
+      sort_order: sortOrder,
+    })
+
+    if (error) {
+      await removeEventImages([storagePath])
+      throw new Error(error.message)
+    }
+
+    revalidateEventPaths(context, event.slug)
+
+    return { success: "Foto agregada." }
+  } catch (error) {
+    return { error: readableError(error) }
+  }
+}
+
+export async function replaceEventPhotoAction(
+  formData: FormData
+): Promise<EventActionState> {
+  try {
+    const file = requireImageFile(formData)
+    const { photo, eventSlug, context } = await requireEventPhoto(formData)
+    const storagePath = await uploadEventImage({
+      workspaceSlug: context.workspaceSlug,
+      eventSlug,
+      file,
+    })
+    const { error } = await requireSupabaseAdmin()
+      .from("event_media")
+      .update({ storage_bucket: eventMediaBucket, storage_path: storagePath })
+      .eq("id", photo.id)
+
+    if (error) {
+      await removeEventImages([storagePath])
+      throw new Error(error.message)
+    }
+
+    await removeEventImages([photo.storage_path])
+    revalidateEventPaths(context, eventSlug)
+
+    return { success: "Foto reemplazada." }
+  } catch (error) {
+    return { error: readableError(error) }
+  }
+}
+
+export async function updateEventPhotoAltAction(
+  formData: FormData
+): Promise<EventActionState> {
+  try {
+    const alt = requireFormValue(formData, "alt")
+    const { photo, eventSlug, context } = await requireEventPhoto(formData)
+    const { error } = await requireSupabaseAdmin()
+      .from("event_media")
+      .update({ alt })
+      .eq("id", photo.id)
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    revalidateEventPaths(context, eventSlug)
+
+    return { success: "Descripción de la foto guardada." }
+  } catch (error) {
+    return { error: readableError(error) }
+  }
+}
+
+export async function deleteEventPhotoAction(
+  formData: FormData
+): Promise<EventActionState> {
+  try {
+    const { photo, eventSlug, context } = await requireEventPhoto(formData)
+    const supabase = requireSupabaseAdmin()
+    const { error } = await supabase
+      .from("event_media")
+      .delete()
+      .eq("id", photo.id)
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    await removeEventImages([photo.storage_path])
+    await closePhotoGap(photo.event_id, photo.sort_order)
+    revalidateEventPaths(context, eventSlug)
+
+    return { success: "Foto eliminada." }
+  } catch (error) {
+    return { error: readableError(error) }
+  }
+}
+
+/** Moves later photos up, so a new one goes last and not to the cover. */
+async function closePhotoGap(eventId: string, position: number) {
+  const supabase = requireSupabaseAdmin()
+  const { data } = await supabase
+    .from("event_media")
+    .select("id, sort_order")
+    .eq("event_id", eventId)
+    .gt("sort_order", position)
+    .order("sort_order")
+
+  // In order: each photo moves to the place the previous one just left.
+  for (const photo of data ?? []) {
+    const { error } = await supabase
+      .from("event_media")
+      .update({ sort_order: photo.sort_order - 1 })
+      .eq("id", photo.id)
+
+    if (error) {
+      console.error("Failed to reorder event media:", error.message)
+      return
+    }
+  }
+}
+
+/** The photo named in the form, once the user is known to edit its event. */
+async function requireEventPhoto(formData: FormData) {
+  const { data: photo, error } = await requireSupabaseAdmin()
+    .from("event_media")
+    .select("id, event_id, storage_path, sort_order, events(slug)")
+    .eq("id", requireFormValue(formData, "photoId"))
+    .maybeSingle()
+
+  if (error || !photo) {
+    throw new Error("Foto no encontrada.")
+  }
+
+  return {
+    photo,
+    eventSlug: firstRelation(photo.events)?.slug ?? "",
+    context: await requireEventEditorByEventId(photo.event_id),
   }
 }
 
@@ -602,14 +744,22 @@ async function removeEventImages(paths: string[]) {
   }
 }
 
-function validateImageFile(file: File) {
-  if (!allowedImageTypes.has(file.type)) {
-    throw new Error("Solo se permiten imagenes JPG, PNG o WebP.")
+function requireImageFile(formData: FormData) {
+  const file = formData.get("photo")
+
+  if (!(file instanceof File) || file.size === 0) {
+    throw new Error("Selecciona una imagen.")
   }
 
-  if (file.size > maxImageSizeBytes) {
+  if (!allowedImageTypes.has(file.type)) {
+    throw new Error("Solo se permiten imágenes JPG, PNG o WebP.")
+  }
+
+  if (file.size > maxPhotoSizeBytes) {
     throw new Error("Cada imagen debe pesar 5 MB o menos.")
   }
+
+  return file
 }
 
 function revalidateEventPaths(
@@ -629,7 +779,7 @@ function requireSupabaseAdmin() {
   const supabase = createSupabaseAdminClient()
 
   if (!supabase) {
-    throw new Error("Supabase admin no esta configurado.")
+    throw new Error("Supabase admin no está configurado.")
   }
 
   return supabase
@@ -678,5 +828,5 @@ function firstRelation<T>(value: T | T[] | null | undefined) {
 function readableError(error: unknown) {
   return error instanceof Error
     ? error.message
-    : "No pudimos completar la accion."
+    : "No pudimos completar la acción."
 }
