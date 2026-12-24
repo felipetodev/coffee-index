@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react"
 import Link from "next/link"
 import { BellIcon, CheckIcon, XIcon } from "lucide-react"
 import { useClerk, useOrganizationList } from "@clerk/nextjs"
+import { toast } from "sonner"
 
 import {
   getEventNotificationsAction,
@@ -14,11 +15,21 @@ import {
 import type { EventNotificationViewModel } from "@/lib/data/events"
 import { Button } from "@/components/ui/button"
 
+/** Null when they can't be loaded. The bell must never take the page down. */
+async function loadNotifications() {
+  try {
+    return await getEventNotificationsAction()
+  } catch {
+    return null
+  }
+}
+
 export function EventNotificationsBell() {
   const [open, setOpen] = useState(false)
   const [notifications, setNotifications] = useState<
     EventNotificationViewModel[]
   >([])
+  const [hasFailed, setHasFailed] = useState(false)
   const [actingInvitationId, setActingInvitationId] = useState<string | null>(
     null
   )
@@ -37,7 +48,8 @@ export function EventNotificationsBell() {
 
   useEffect(() => {
     startTransition(async () => {
-      setNotifications(await getEventNotificationsAction())
+      const loaded = await loadNotifications()
+      if (loaded) setNotifications(loaded)
     })
   }, [])
 
@@ -50,20 +62,33 @@ export function EventNotificationsBell() {
     }
 
     startTransition(async () => {
-      let nextNotifications = await getEventNotificationsAction()
-      setNotifications(nextNotifications)
+      const loaded = await loadNotifications()
+      setHasFailed(!loaded)
 
-      const unreadIds = nextNotifications
+      if (!loaded) {
+        return
+      }
+
+      setNotifications(loaded)
+
+      const unreadIds = loaded
         .filter((item) => !item.readAt)
         .map((item) => item.id)
 
       if (unreadIds.length > 0) {
-        await markEventNotificationsReadAction(unreadIds)
-        nextNotifications = nextNotifications.map((item) => ({
-          ...item,
-          readAt: item.readAt ?? new Date().toISOString(),
-        }))
-        setNotifications(nextNotifications)
+        try {
+          await markEventNotificationsReadAction(unreadIds)
+        } catch {
+          // They stay unread and get marked the next time it opens.
+          return
+        }
+
+        setNotifications(
+          loaded.map((item) => ({
+            ...item,
+            readAt: item.readAt ?? new Date().toISOString(),
+          }))
+        )
       }
     })
   }
@@ -77,27 +102,40 @@ export function EventNotificationsBell() {
 
     startTransition(async () => {
       setActingInvitationId(invitation.id)
-      await invitation.accept()
-      await syncAcceptedOrganizationInvitationAction(
-        invitation.publicOrganizationData.id
-      )
-      await clerk.setActive({
-        organization: invitation.publicOrganizationData.id,
-      })
-      await userInvitations.revalidate?.()
-      setActingInvitationId(null)
+
+      try {
+        await invitation.accept()
+        // Clerk's webhook also syncs it, so a failure here isn't final.
+        await syncAcceptedOrganizationInvitationAction(
+          invitation.publicOrganizationData.id
+        ).catch(() => {})
+        await clerk.setActive({
+          organization: invitation.publicOrganizationData.id,
+        })
+        await userInvitations.revalidate?.()
+      } catch {
+        toast.error("No pudimos aprobar la invitación. Intenta de nuevo.")
+      } finally {
+        setActingInvitationId(null)
+      }
     })
   }
 
   function rejectInvitation(invitationId: string, organizationId: string) {
     startTransition(async () => {
       setActingInvitationId(invitationId)
-      await rejectOrganizationInvitationAction({
-        invitationId,
-        organizationId,
-      })
-      await userInvitations.revalidate?.()
-      setActingInvitationId(null)
+
+      try {
+        await rejectOrganizationInvitationAction({
+          invitationId,
+          organizationId,
+        })
+        await userInvitations.revalidate?.()
+      } catch {
+        toast.error("No pudimos rechazar la invitación. Intenta de nuevo.")
+      } finally {
+        setActingInvitationId(null)
+      }
     })
   }
 
@@ -130,7 +168,9 @@ export function EventNotificationsBell() {
           </div>
           {notifications.length === 0 && invitations.length === 0 ? (
             <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-              No tienes notificaciones activas.
+              {hasFailed
+                ? "No pudimos cargar tus notificaciones. Intenta de nuevo."
+                : "No tienes notificaciones activas."}
             </p>
           ) : (
             <div className="grid max-h-80 gap-2 overflow-y-auto">

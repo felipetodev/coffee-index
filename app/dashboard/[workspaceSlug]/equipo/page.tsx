@@ -13,7 +13,10 @@ import {
   inviteWorkspaceCollaboratorAction,
   removeWorkspaceMemberAction,
 } from "@/app/dashboard/[workspaceSlug]/equipo/actions"
-import { getWorkspaceTeamData } from "@/app/dashboard/[workspaceSlug]/equipo/data"
+import {
+  getWorkspaceTeamData,
+  type WorkspaceTeamData,
+} from "@/app/dashboard/[workspaceSlug]/equipo/data"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -53,6 +56,39 @@ export default async function WorkspaceTeamPage({
         </h2>
       </div>
 
+      {data.team ? (
+        <Team
+          canManageTeam={data.canManageTeam}
+          team={data.team}
+          workspace={data.workspace}
+        />
+      ) : (
+        <div
+          className="flex flex-col gap-1 rounded-2xl border border-dashed p-6"
+          role="status"
+        >
+          <p className="font-medium">No pudimos cargar el equipo</p>
+          <p className="text-sm text-muted-foreground">
+            Intenta de nuevo en unos minutos. Mientras tanto, puedes seguir
+            editando tu cafetería y tus eventos.
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Team({
+  canManageTeam,
+  team,
+  workspace,
+}: {
+  canManageTeam: boolean
+  team: NonNullable<WorkspaceTeamData["team"]>
+  workspace: WorkspaceTeamData["workspace"]
+}) {
+  return (
+    <>
       <Card className="rounded-lg">
         <CardHeader>
           <CardTitle>Invitar miembros</CardTitle>
@@ -65,14 +101,10 @@ export default async function WorkspaceTeamPage({
             action={inviteWorkspaceCollaboratorAction}
             className="flex flex-col gap-3 sm:flex-row"
           >
-            <input
-              name="workspaceSlug"
-              type="hidden"
-              value={data.workspace.slug}
-            />
+            <input name="workspaceSlug" type="hidden" value={workspace.slug} />
             <Input
               aria-label="Email del colaborador"
-              disabled={!data.canManageTeam}
+              disabled={!canManageTeam}
               name="emailAddress"
               placeholder="colaborador@email.cl"
               type="email"
@@ -80,17 +112,17 @@ export default async function WorkspaceTeamPage({
             />
             <Button
               className="w-full sm:w-fit"
-              disabled={!data.canManageTeam}
+              disabled={!canManageTeam}
               type="submit"
             >
               <UserPlusIcon data-icon="inline-start" />
               Invitar
             </Button>
           </form>
-          {!data.canManageTeam && (
+          {!canManageTeam && (
             <p className="mt-3 text-sm text-muted-foreground">
-              Solo el cafe admin de {data.workspace.name} puede enviar
-              invitaciones y remover miembros
+              Solo el cafe admin de {workspace.name} puede enviar invitaciones y
+              remover miembros
             </p>
           )}
         </CardContent>
@@ -99,7 +131,7 @@ export default async function WorkspaceTeamPage({
       <div className="grid gap-3">
         <h3 className="text-base font-medium">Miembros</h3>
         <div className="grid gap-3">
-          {data.members.map((member) => (
+          {team.members.map((member) => (
             <Card key={member.id} className="rounded-lg" size="sm">
               <CardHeader className="grid-cols-[1fr_auto] items-center">
                 <div className="flex min-w-0 items-center gap-3">
@@ -122,12 +154,12 @@ export default async function WorkspaceTeamPage({
                   <Badge variant={member.roleBadgeVariant}>
                     {member.roleLabel}
                   </Badge>
-                  {data.canManageTeam ? (
+                  {canManageTeam ? (
                     <form action={removeWorkspaceMemberAction}>
                       <input
                         name="workspaceSlug"
                         type="hidden"
-                        value={data.workspace.slug}
+                        value={workspace.slug}
                       />
                       <input
                         name="userId"
@@ -136,7 +168,7 @@ export default async function WorkspaceTeamPage({
                       />
                       <Button
                         aria-label={`Eliminar a ${member.name}`}
-                        disabled={!data.canManageTeam}
+                        disabled={!canManageTeam}
                         size="icon-sm"
                         type="submit"
                         variant="ghost"
@@ -152,11 +184,11 @@ export default async function WorkspaceTeamPage({
         </div>
       </div>
 
-      {data.invitations.length > 0 && (
+      {team.invitations.length > 0 && (
         <div className="grid gap-3">
           <h3 className="text-base font-medium">Invitaciones pendientes</h3>
           <div className="grid gap-3">
-            {data.invitations.map((invitation) => (
+            {team.invitations.map((invitation) => (
               <Card key={invitation.id} className="rounded-lg" size="sm">
                 <CardHeader className="grid-cols-[1fr_auto] items-center">
                   <div className="flex min-w-0 items-center gap-3">
@@ -176,7 +208,7 @@ export default async function WorkspaceTeamPage({
                       <input
                         name="workspaceSlug"
                         type="hidden"
-                        value={data.workspace.slug}
+                        value={workspace.slug}
                       />
                       <input
                         name="invitationId"
@@ -185,7 +217,7 @@ export default async function WorkspaceTeamPage({
                       />
                       <Button
                         aria-label={`Cancelar invitación a ${invitation.emailAddress}`}
-                        disabled={!data.canManageTeam}
+                        disabled={!canManageTeam}
                         size="icon-sm"
                         type="submit"
                         variant="ghost"
@@ -200,6 +232,6 @@ export default async function WorkspaceTeamPage({
           </div>
         </div>
       )}
-    </section>
+    </>
   )
 }

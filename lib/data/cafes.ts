@@ -8,6 +8,7 @@ import type {
   CafeImage,
   CafeSocialLinkViewModel,
   CafeViewModel,
+  MapLocation,
   VerificationStatus,
 } from "@/lib/types"
 
@@ -173,18 +174,27 @@ export type NearbyCafe = {
 const nearbyMaxMeters = 2500
 const nearbyLimit = 6
 
-/** The closest cafes to walk to, nearest first. */
+/**
+ * The closest cafes to walk to from each branch, nearest first. One list per
+ * entry of `cafe.locations`, in the same order.
+ */
 export async function getNearbyCafes(
   cafe: CafeViewModel
-): Promise<NearbyCafe[]> {
-  const origin = cafe.locations.find(
-    (location) => location.lat != null && location.lng != null
+): Promise<NearbyCafe[][]> {
+  const options = (await getPublishedCafes()).filter(
+    (option) => option.slug !== cafe.slug
   )
-  if (origin?.lat == null || origin.lng == null) return []
-  const { lat, lng } = origin
 
-  return (await getPublishedCafes())
-    .filter((option) => option.slug !== cafe.slug)
+  return cafe.locations.map((location) => findNearby(location, options))
+}
+
+function findNearby(
+  { lat, lng }: MapLocation,
+  options: CafeViewModel[]
+): NearbyCafe[] {
+  if (lat == null || lng == null) return []
+
+  return options
     .flatMap((option) => {
       const meters = nearestLocationMeters({ lat, lng }, option.locations)
       if (meters === null || meters > nearbyMaxMeters) return []

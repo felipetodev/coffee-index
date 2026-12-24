@@ -46,7 +46,8 @@ type CafeProfileProps = {
   achievements: CafeAchievementViewModel[]
   instagramPosts: InstagramPost[]
   reviews: CafeReviewViewModel[]
-  nearbyCafes: NearbyCafe[]
+  /** One list per entry of `cafe.locations`. */
+  nearbyCafes: NearbyCafe[][]
   viewer: ViewerCafeState
   /** ISO date of the render, for the first "Abierto ahora". */
   serverNow: string
@@ -67,6 +68,7 @@ export function CafeProfile({
   const locations = cafe.locations.filter((option) => option.address.trim())
   const [selected, setSelected] = useState(0)
   const location: MapLocation | undefined = locations[selected]
+  const nearby = location && nearbyCafes[cafe.locations.indexOf(location)]
   const weeks = getWeeks(
     locations.map((option) => option.address),
     cafe.hoursText
@@ -177,8 +179,9 @@ export function CafeProfile({
             reviews={reviews}
           />
 
-          {nearbyCafes.length > 0 && (
-            <NearbyCafes cafes={nearbyCafes} now={now} />
+          {nearby && nearby.length > 0 && (
+            // Each branch starts its own row from the first card.
+            <NearbyCafes cafes={nearby} key={selected} now={now} />
           )}
 
           <footer className="flex flex-col gap-4 border-t pt-6 text-sm">
